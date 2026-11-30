@@ -126,6 +126,7 @@ function getMenuText() {
         "15️⃣ 📋 Infografía Boletín Hidrológico Diario (Balance Nacional)\n" +
         "16️⃣ 🌧️ Gráfica de Lluvia 24h por Cuenca (GOES en vivo)\n" +
         "17️⃣ 📡 Tablero de Salud de la Red Hidrométrica (QA/QC)\n" +
+        "18️⃣ 🌎 Monitor de Sismos en México (SSN / USGS + Mapa)\n" +
         "📈 *Hidrograma 72h:* escribe `grafica <presa>` (ej. `grafica chicoasen`)\n" +
         "6️⃣ 🤖 Consultar con IA (Gemini + Telemetría CFE)\n\n" +
         "💡 *Tip:* Filtra por región (ej. `13 sureste`, `14 balsas`). En modo IA escribe 'volver'."
@@ -500,6 +501,23 @@ async function fetchLocalChartPng(pathWithQuery, timeoutMs = 30000) {
     }
 }
 
+async function fetchLocalJson(pathWithQuery, timeoutMs = 20000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(`http://127.0.0.1:${FLASK_PORT}${pathWithQuery}`, { signal: controller.signal });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data) {
+            return { ok: false, status: res.status, data };
+        }
+        return { ok: true, status: res.status, data };
+    } catch (e) {
+        return { ok: false, status: 0, error: e.message };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 // Función central para procesar el menú de Centinela directamente en Node.js
 async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
     if (!fromJid || !text) return;
@@ -775,6 +793,33 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
             await sendMsg('⚠️ No fue posible consultar la salud de la red hidrométrica en este momento.');
             await finishProcessing(false);
         }
+    } else if (body === '18' || cleanCmd.startsWith('18 ') || cleanCmd === 'sismo' || cleanCmd === 'sismos' || cleanCmd === 'temblor' || cleanCmd === 'terremoto' || cleanCmd.includes('alerta sismica') || cleanCmd.includes('alerta sísmica')) {
+        await notifyProcessing("Consultando monitor de sismos en México (SSN / USGS) y generando mapa...");
+        try {
+            const [resJson, chart] = await Promise.all([
+                fetchLocalJson('/api/sismos/recent?limit=10&force=true'),
+                fetchLocalChartPng('/api/charts/sismo.png')
+            ]);
+            const latest = resJson.ok && resJson.data ? resJson.data.latest : null;
+            const msgTxt = resJson.ok && resJson.data ? resJson.data.mensajeTexto : null;
+            if (chart.ok && chart.buffer) {
+                const cap = latest
+                    ? `🌎 *Último Sismo en México · M ${Number(latest.mag).toFixed(1)}*\n📍 ${latest.place}\n⏰ ${latest.time_cdmx} h (CDMX)\n_Listado reciente abajo ⬇️_`
+                    : '🌎 *Monitor de Sismos en México (SSN / USGS)*';
+                await sendImg(chart.buffer, cap, 'mapa_sismo_cfe.png');
+            }
+            if (msgTxt) {
+                await sendMsg(msgTxt);
+                await finishProcessing(true);
+                return;
+            }
+            await sendMsg('⚠️ No fue posible consultar los sismos recientes en este momento.');
+            await finishProcessing(false);
+        } catch (e) {
+            console.error('[CENTINELA] Error consultando sismos opción 18:', e.message);
+            await sendMsg('⚠️ Error al consultar el monitor de sismos (SSN / USGS).');
+            await finishProcessing(false);
+        }
     } else if (body === '7') {
         await notifyProcessing("Consultando Reporte de Disponibilidad...");
         const buf = await downloadAzureBlob('reporte-unidades', 'telegram_report.txt');
@@ -882,9 +927,13 @@ const ALERTS_COOLDOWN_CRITICA_MS = Math.max(15, parseInt(process.env.ALERTS_COOL
 const ALERTS_COOLDOWN_ALERTA_MS = Math.max(30, parseInt(process.env.ALERTS_COOLDOWN_ALERTA_MIN || '360', 10)) * 60 * 1000;
 const ALERTS_AUTO_CATEGORIES = (process.env.ALERTS_AUTO_CATEGORIES || 'EMBALSES,AVENIDAS,RED_HIDROMETRICA').trim();
 const ALERTS_STATE_FILE = path.join(__dirname, 'alerts_dispatch_state.json');
+const SISMOS_AUTO_ENABLED = (process.env.SISMOS_AUTO_ENABLED || 'true').toLowerCase() !== 'false';
+const SISMOS_POLL_SECONDS = Math.max(30, parseInt(process.env.SISMOS_POLL_SECONDS || '60', 10));
 
 let temporizadorEmbalses = null;
 let temporizadorAlertas = null;
+let temporizadorSismos = null;
+let sismosPollInFlight = false;
 let lastDispatched3hSlot = null;
 let lastDispatchedDailyDate = null;
 
@@ -1138,6 +1187,87 @@ async function despacharAlertasAutomaticas({ force = false, crp = null } = {}) {
     }
 }
 
+async function despacharAlertasSismicas({ forceLatest = false, demo = false } = {}) {
+    if (!waSock || clientStatus !== 'READY') {
+        return { ok: false, sent: 0, reason: 'WHATSAPP_NOT_READY' };
+    }
+    if (sismosPollInFlight && !forceLatest && !demo) {
+        return { ok: true, sent: 0, reason: 'IN_FLIGHT' };
+    }
+    sismosPollInFlight = true;
+    try {
+        let alerts = [];
+        if (demo) {
+            const chart = await fetchLocalChartPng('/api/charts/sismo.png?demo=true');
+            const demoText =
+                '🚨 *PRUEBA · ALERTA SÍSMICA EN MÉXICO · M 5.8*\n\n' +
+                '📍 *Ubicación:* 42 km al SUROESTE de TONALÁ, CHIS\n' +
+                '📉 *Magnitud:* *5.8*   |   *Profundidad:* 24.0 km\n' +
+                '📡 *Fuente:* SIMULACIÓN SSN + USGS\n\n' +
+                '🔔 *Cumple criterio de Alerta Sísmica (SASMEX)*\n' +
+                '🗺️ _Enviando mapa de impacto sísmico CFE de prueba..._';
+            await enviarTextoAGruposEmbalses(demoText, 'CRON-SISMOS-DEMO');
+            if (chart.ok && chart.buffer) {
+                await enviarImagenAGruposEmbalses(
+                    chart.buffer,
+                    '🗺️ *PRUEBA · Mapa de Impacto Sísmico CFE · M 5.8*',
+                    'mapa_sismo_demo_cfe.png',
+                    'CRON-SISMOS-DEMO-MAP'
+                );
+            }
+            return { ok: true, sent: 1, mode: 'demo' };
+        }
+
+        if (forceLatest) {
+            const rec = await fetchLocalJson('/api/sismos/recent?limit=1&force=true');
+            if (rec.ok && rec.data?.latest) {
+                const ev = rec.data.latest;
+                alerts = [{ ...ev, alertText: rec.data.mensajeTexto }];
+            }
+        } else {
+            const chk = await fetchLocalJson('/api/sismos/check');
+            if (chk.ok && Array.isArray(chk.data?.alerts)) {
+                alerts = chk.data.alerts;
+            }
+        }
+
+        if (!alerts.length) {
+            return { ok: true, sent: 0, reason: 'NO_NEW_SEISMIC_ALERTS' };
+        }
+
+        let dispatched = 0;
+        for (const ev of alerts) {
+            console.log(`🌎 [CRON-SISMOS] Despachando alerta sísmica M ${ev.mag} (${ev.place}) -> Avisos Ciclones`);
+            // 1) Alerta rápida inmediata en texto
+            if (ev.alertText) {
+                await enviarTextoAGruposEmbalses(ev.alertText, 'CRON-SISMOS-TXT');
+            }
+            // 2) Mapa ejecutivo PNG con epicentro, anillos y presas CFE
+            const qs = ev.id ? `?id=${encodeURIComponent(ev.id)}` : '';
+            const chart = await fetchLocalChartPng(`/api/charts/sismo.png${qs}`, 35000);
+            if (chart.ok && chart.buffer) {
+                const cap =
+                    `🗺️ *Mapa de Impacto Sísmico CFE · M ${Number(ev.mag).toFixed(1)}*\n` +
+                    `📍 ${ev.place}\n` +
+                    `⏰ ${ev.time_cdmx || ''} h (CDMX) | Prof: ${ev.depth_km} km | ${ev.source || ''}`;
+                await enviarImagenAGruposEmbalses(
+                    chart.buffer,
+                    cap,
+                    `mapa_sismo_${ev.id || 'cfe'}.png`,
+                    'CRON-SISMOS-MAP'
+                );
+            }
+            dispatched += 1;
+        }
+        return { ok: true, sent: dispatched };
+    } catch (err) {
+        console.error('❌ [CRON-SISMOS] Error monitoreando/despachando sismos:', err.message);
+        return { ok: false, sent: 0, error: err.message };
+    } finally {
+        sismosPollInFlight = false;
+    }
+}
+
 function iniciarCronEmbalses() {
     if (temporizadorEmbalses) clearInterval(temporizadorEmbalses);
     // Revisión cada 20s para garantizar disparo exacto al minuto 59 sin perder ventana por jitter
@@ -1152,6 +1282,15 @@ function iniciarCronEmbalses() {
         console.log(`🚨 [CRON-ALERTAS] Monitor automático activo cada ${ALERTS_POLL_MINUTES} min (🔴/🟡) -> ${ALERTS_GRUPO_RAW}`);
     } else {
         console.log('🔕 [CRON-ALERTAS] Envío automático de alertas desactivado (disponible bajo demanda en opción 14).');
+    }
+
+    if (temporizadorSismos) clearInterval(temporizadorSismos);
+    if (SISMOS_AUTO_ENABLED) {
+        setTimeout(() => despacharAlertasSismicas({ forceLatest: false }), 25 * 1000);
+        temporizadorSismos = setInterval(() => despacharAlertasSismicas({ forceLatest: false }), SISMOS_POLL_SECONDS * 1000);
+        console.log(`🌎 [CRON-SISMOS] Monitor sísmico activo cada ${SISMOS_POLL_SECONDS}s (USGS + SSN) -> ${GRUPO_AVISOS_CICLONES_RAW}`);
+    } else {
+        console.log('🔕 [CRON-SISMOS] Monitor sísmico automático desactivado (disponible en opción 18).');
     }
 }
 
@@ -1491,6 +1630,17 @@ app.get('/api/embalses/dispatch-now', async (req, res) => {
     }
 });
 
+app.get('/api/sismos/dispatch-now', async (req, res) => {
+    try {
+        const forceLatest = String(req.query.latest || 'false').toLowerCase() === 'true';
+        const demo = String(req.query.demo || 'false').toLowerCase() === 'true';
+        const result = await despacharAlertasSismicas({ forceLatest, demo });
+        res.json({ ok: result.ok, result });
+    } catch (e) {
+        res.status(500).json({ ok: false, error: e.message });
+    }
+});
+
 let isStarting = false;
 
 async function startBaileys() {
@@ -1610,6 +1760,10 @@ async function startBaileys() {
                     trimmed.includes('CORTE DE LLUVIA POR CUENCA') ||
                     trimmed.includes('HydroCloud') ||
                     trimmed.includes('CENTRALES HIDROELÉCTRICAS') ||
+                    trimmed.includes('ALERTA SÍSMICA EN MÉXICO') ||
+                    trimmed.includes('AVISO SÍSMICO') ||
+                    trimmed.includes('ACTUALIZACIÓN SÍSMICA') ||
+                    trimmed.includes('MONITOR DE SISMOS EN MÉXICO') ||
                     recentSentTexts.has(trimmed.slice(0, 40))) {
                     continue;
                 }
@@ -1644,6 +1798,10 @@ async function startBaileys() {
                 if (temporizadorAlertas) {
                     clearInterval(temporizadorAlertas);
                     temporizadorAlertas = null;
+                }
+                if (temporizadorSismos) {
+                    clearInterval(temporizadorSismos);
+                    temporizadorSismos = null;
                 }
                 if (isLoggedOut || statusCode === DisconnectReason.loggedOut || statusCode === 401) {
                     console.log('Sesión cerrada formalmente (loggedOut). Limpiando credenciales antiguas para generar nuevo QR...');

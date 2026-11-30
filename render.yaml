@@ -29,3 +29,13 @@ services:
         value: 120
       - key: ALERTS_COOLDOWN_ALERTA_MIN
         value: 360
+      - key: SISMOS_AUTO_ENABLED
+        value: "true"
+      - key: SISMOS_POLL_SECONDS
+        value: 60
+      - key: SISMO_MIN_MAG_NACIONAL
+        value: "5.5"
+      - key: SISMO_MIN_MAG_GRIJALVA
+        value: "4.5"
+      - key: SISMO_GRIJALVA_RADIUS_KM
+        value: "200"

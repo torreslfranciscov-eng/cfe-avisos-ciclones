@@ -15,6 +15,7 @@ whatsapp_server/_IGNORE_*
 .DS_Store
 .env*
 state_processed.json
+state_sismos.json
 
 # managed by open-wa
 **.data.json

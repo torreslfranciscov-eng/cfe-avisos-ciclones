@@ -31,6 +31,13 @@ from chart_generator import (
     render_network_health_dashboard,
     render_dam_hydrograph_72h,
 )
+from seismic_monitor import (
+    get_recent_earthquakes,
+    check_new_seismic_alerts,
+    format_earthquake_alert_text,
+    format_recent_earthquakes_text,
+    render_earthquake_map,
+)
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
@@ -1091,6 +1098,85 @@ def chart_hidrograma_png():
         return jsonify({"ok": False, "error": str(ve)}), 404
     except Exception as e:
         logging.error(f"[CHARTS] Error en hidrograma.png: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/sismos/recent", methods=["GET"])
+def api_sismos_recent():
+    try:
+        min_mag = float(request.args.get("min_mag", "4.0"))
+        limit = int(request.args.get("limit", "15"))
+        force = str(request.args.get("force", "false")).lower() == "true"
+        events = get_recent_earthquakes(min_mag=min_mag, limit=limit, force_refresh=force)
+        return jsonify({
+            "ok": True,
+            "count": len(events),
+            "events": events,
+            "latest": events[0] if events else None,
+            "mensajeTexto": format_recent_earthquakes_text(events),
+        })
+    except Exception as e:
+        logging.error(f"[SISMOS] Error en /api/sismos/recent: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/sismos/check", methods=["GET"])
+def api_sismos_check():
+    try:
+        alerts = check_new_seismic_alerts()
+        enriched = []
+        for ev in alerts:
+            item = dict(ev)
+            item["alertText"] = format_earthquake_alert_text(ev)
+            enriched.append(item)
+        return jsonify({
+            "ok": True,
+            "count": len(enriched),
+            "alerts": enriched,
+        })
+    except Exception as e:
+        logging.error(f"[SISMOS] Error en /api/sismos/check: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/charts/sismo.png", methods=["GET"])
+def chart_sismo_png():
+    try:
+        ev_id = (request.args.get("id") or "").strip()
+        demo = str(request.args.get("demo", "false")).lower() == "true"
+
+        target_ev = None
+        if demo:
+            target_ev = {
+                "id": "demo_sismo",
+                "source": "SIMULACIÓN SSN + USGS",
+                "mag": 5.8,
+                "place": "42 km al SUROESTE de TONALÁ, CHIS",
+                "time_ms": int(time.time() * 1000),
+                "lat": 15.82,
+                "lon": -93.98,
+                "depth_km": 24.0,
+                "mmi": 5.4,
+                "pager_alert": "green",
+                "tsunami": 0,
+            }
+        else:
+            events = get_recent_earthquakes(min_mag=4.0, limit=30)
+            if ev_id:
+                for ev in events:
+                    if ev.get("id") == ev_id or ev.get("usgs_id") == ev_id:
+                        target_ev = ev
+                        break
+            if target_ev is None and events:
+                target_ev = events[0]
+
+        if target_ev is None:
+            return jsonify({"ok": False, "error": "No hay sismos recientes disponibles para graficar."}), 404
+
+        png = render_earthquake_map(target_ev)
+        return Response(png, mimetype="image/png", headers={"Cache-Control": "no-cache"})
+    except Exception as e:
+        logging.error(f"[CHARTS] Error en sismo.png: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
