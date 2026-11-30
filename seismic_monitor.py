@@ -59,28 +59,48 @@ AZURE_KEY = os.getenv("AZURE_STORAGE_KEY") or "".join(chr(c ^ 42) for c in _K_DE
 AZURE_CONTAINER = os.getenv("AZURE_STORAGE_CONTAINER", "unidades")
 AZURE_SISMOS_BLOB = os.getenv("AZURE_SISMOS_STATE_BLOB", "sismos_state/notified_sismos.json")
 
-# Catálogo de principales centrales hidroeléctricas / presas CFE
+# Catálogo ampliado de centrales hidroeléctricas / presas CFE (zonas sísmicas y sistemas principales)
 CFE_DAMS = [
-    # Sistema Hidroeléctrico Grijalva (Chiapas)
+    # Sistema Hidroeléctrico Grijalva / Sureste (Chiapas)
     {"name": "La Angostura", "short": "Angostura", "system": "GRIJALVA", "state": "Chiapas", "lat": 16.4042, "lon": -92.7806},
     {"name": "Chicoasén", "short": "Chicoasén", "system": "GRIJALVA", "state": "Chiapas", "lat": 16.9422, "lon": -93.1039},
     {"name": "Malpaso", "short": "Malpaso", "system": "GRIJALVA", "state": "Chiapas", "lat": 17.1811, "lon": -93.5992},
     {"name": "Peñitas", "short": "Peñitas", "system": "GRIJALVA", "state": "Chiapas", "lat": 17.4458, "lon": -93.4572},
-    # Balsas / Pacífico Sur
+    {"name": "Bombaná", "short": "Bombaná", "system": "SURESTE", "state": "Chiapas", "lat": 16.8286, "lon": -93.1489},
+    {"name": "Schpoiná", "short": "Schpoiná", "system": "SURESTE", "state": "Chiapas", "lat": 16.4475, "lon": -92.5419},
+    {"name": "J. Cecilio del Valle", "short": "J.C. Valle", "system": "SURESTE", "state": "Chiapas", "lat": 15.0525, "lon": -92.2261},
+    # Balsas / Pacífico Sur (Guerrero, Michoacán, EdoMex)
     {"name": "Infiernillo", "short": "Infiernillo", "system": "BALSAS", "state": "Michoacán/Gro.", "lat": 18.2731, "lon": -101.8914},
     {"name": "El Caracol", "short": "El Caracol", "system": "BALSAS", "state": "Guerrero", "lat": 17.9917, "lon": -99.9736},
     {"name": "La Villita", "short": "La Villita", "system": "BALSAS", "state": "Michoacán", "lat": 18.0469, "lon": -102.1897},
-    # Papaloapan / Golfo / Centro
+    {"name": "La Venta", "short": "La Venta", "system": "BALSAS", "state": "Guerrero", "lat": 17.0789, "lon": -99.5469},
+    {"name": "Colotlipa (A. Figueroa)", "short": "Colotlipa", "system": "BALSAS", "state": "Guerrero", "lat": 17.4167, "lon": -99.1667},
+    {"name": "El Gallo", "short": "El Gallo", "system": "BALSAS", "state": "Guerrero", "lat": 18.7050, "lon": -100.6789},
+    {"name": "Cupatitzio", "short": "Cupatitzio", "system": "BALSAS", "state": "Michoacán", "lat": 19.2250, "lon": -102.0750},
+    {"name": "El Cóbano", "short": "El Cóbano", "system": "BALSAS", "state": "Michoacán", "lat": 19.1650, "lon": -102.0350},
+    {"name": "Chilatán", "short": "Chilatán", "system": "BALSAS", "state": "Michoacán", "lat": 19.0439, "lon": -102.6331},
+    {"name": "Tingambato", "short": "Tingambato", "system": "CENTRO", "state": "Edo. Méx.", "lat": 19.0933, "lon": -100.3400},
+    {"name": "Ixtapantongo", "short": "Ixtapantongo", "system": "CENTRO", "state": "Edo. Méx.", "lat": 19.1939, "lon": -100.1686},
+    {"name": "Santa Bárbara", "short": "Sta. Bárbara", "system": "CENTRO", "state": "Edo. Méx.", "lat": 19.1467, "lon": -100.2519},
+    # Papaloapan / Golfo / Centro (Oaxaca, Veracruz, Puebla, Hidalgo)
     {"name": "Temascal", "short": "Temascal", "system": "PAPALOAPAN", "state": "Oaxaca", "lat": 18.2344, "lon": -96.4036},
     {"name": "Cerro de Oro", "short": "Cerro de Oro", "system": "PAPALOAPAN", "state": "Oaxaca", "lat": 18.0156, "lon": -96.2650},
-    {"name": "Zimapán", "short": "Zimapán", "system": "CENTRO", "state": "Hidalgo/Qro.", "lat": 20.6636, "lon": -99.4931},
+    {"name": "Chilapan", "short": "Chilapan", "system": "GOLFO", "state": "Veracruz", "lat": 18.3833, "lon": -95.2167},
+    {"name": "Tuxpango", "short": "Tuxpango", "system": "GOLFO", "state": "Veracruz", "lat": 18.8189, "lon": -97.0222},
+    {"name": "Minas", "short": "Minas", "system": "GOLFO", "state": "Veracruz", "lat": 19.6908, "lon": -97.1475},
     {"name": "Mazatepec", "short": "Mazatepec", "system": "GOLFO", "state": "Puebla", "lat": 19.9597, "lon": -97.3767},
     {"name": "Necaxa", "short": "Necaxa", "system": "GOLFO", "state": "Puebla", "lat": 20.2158, "lon": -98.0067},
-    # Santiago / Occidente / Noroeste
+    {"name": "Zimapán", "short": "Zimapán", "system": "CENTRO", "state": "Hidalgo/Qro.", "lat": 20.6636, "lon": -99.4931},
+    # Santiago / Occidente (Nayarit, Jalisco)
     {"name": "El Cajón", "short": "El Cajón", "system": "SANTIAGO", "state": "Nayarit", "lat": 21.4306, "lon": -104.3592},
     {"name": "La Yesca", "short": "La Yesca", "system": "SANTIAGO", "state": "Jalisco/Nay.", "lat": 21.1967, "lon": -104.1011},
     {"name": "Aguamilpa", "short": "Aguamilpa", "system": "SANTIAGO", "state": "Nayarit", "lat": 21.8414, "lon": -104.8031},
+    {"name": "Santa Rosa", "short": "Santa Rosa", "system": "SANTIAGO", "state": "Jalisco", "lat": 20.9036, "lon": -103.6947},
+    {"name": "V. Gómez Farías", "short": "Gómez Farías", "system": "SANTIAGO", "state": "Jalisco", "lat": 20.7933, "lon": -103.3208},
+    # Noroeste (Sinaloa, Sonora)
     {"name": "Huites", "short": "Huites", "system": "NOROESTE", "state": "Sinaloa", "lat": 26.8994, "lon": -108.3661},
+    {"name": "Bacurato", "short": "Bacurato", "system": "NOROESTE", "state": "Sinaloa", "lat": 25.9150, "lon": -107.9211},
+    {"name": "El Novillo", "short": "El Novillo", "system": "NOROESTE", "state": "Sonora", "lat": 28.9439, "lon": -109.6272},
 ]
 
 # Cache en memoria para evitar golpear APIs en ráfagas
@@ -559,15 +579,22 @@ def format_earthquake_alert_text(ev):
         lines.append("")
         lines.extend(motivos)
 
-    # Semáforo de centrales CFE
+    # Semáforo de centrales CFE: mostrar TODAS las que queden en riesgo (🔴/🟡) sin recortar
     ob = ev.get("dams_obligatoria") or []
     pr = ev.get("dams_preventiva") or []
+    at_risk = ob + pr
     lines.append("")
-    lines.append("🏗️ *Centrales Hidroeléctricas CFE más cercanas:*")
-    for d in (ev.get("dams") or [])[:5]:
-        ico = "🔴" if d["inspection"] == "OBLIGATORIA" else ("🟡" if d["inspection"] == "PREVENTIVA" else "🟢")
-        tag = " *(GRIJALVA)*" if d["system"] == "GRIJALVA" else ""
-        lines.append(f"{ico} *{d['name']}*{tag}: {d['dist_km']:.0f} km")
+    if at_risk:
+        lines.append(f"🏗️ *Centrales CFE en radio de riesgo ({len(at_risk)}):*")
+        for d in at_risk:
+            ico = "🔴" if d["inspection"] == "OBLIGATORIA" else "🟡"
+            tag = " *(GRIJALVA)*" if d["system"] == "GRIJALVA" else f" _({d['system']})_"
+            lines.append(f"{ico} *{d['name']}*{tag}: {d['dist_km']:.0f} km")
+    else:
+        lines.append("🏗️ *Centrales Hidroeléctricas CFE más cercanas:*")
+        for d in (ev.get("dams") or [])[:5]:
+            tag = " *(GRIJALVA)*" if d["system"] == "GRIJALVA" else ""
+            lines.append(f"🟢 *{d['name']}*{tag}: {d['dist_km']:.0f} km")
 
     if ob:
         nombres = ", ".join(d["name"] for d in ob)
@@ -882,16 +909,32 @@ def render_earthquake_map(ev):
         coord_txt += "   |   TSUNAMI"
     ax_info.text(0.05, 0.655, coord_txt, color="#CBD5E1", fontsize=8.8)
 
-    # Tabla de Centrales CFE más cercanas
-    ax_info.plot([0.04, 0.96], [0.615, 0.615], color="#334155", linewidth=1.0)
-    ax_info.text(0.05, 0.575, "CENTRALES HIDROELÉCTRICAS CFE MÁS CERCANAS", color="#E2E8F0", fontsize=8.8, fontweight="bold")
+    # Tabla de Centrales CFE: priorizar TODAS las de riesgo (🔴/🟡) hasta 10 filas dinámicas
+    at_risk_dams = [d for d in ev["dams"] if d["inspection"] in ("OBLIGATORIA", "PREVENTIVA")]
+    if at_risk_dams:
+        table_dams = at_risk_dams[:10]
+        extra_risk = max(0, len(at_risk_dams) - len(table_dams))
+        table_title = f"CENTRALES CFE EN RADIO DE RIESGO ({len(at_risk_dams)})"
+    else:
+        table_dams = ev["dams"][:8]
+        extra_risk = 0
+        table_title = "CENTRALES HIDROELÉCTRICAS CFE MÁS CERCANAS"
 
-    ax_info.text(0.05, 0.532, "Central / Sistema", color="#94A3B8", fontsize=7.8, fontweight="bold")
-    ax_info.text(0.60, 0.532, "Dist.", color="#94A3B8", fontsize=7.8, fontweight="bold", ha="right")
-    ax_info.text(0.95, 0.532, "Protocolo", color="#94A3B8", fontsize=7.8, fontweight="bold", ha="right")
+    ax_info.plot([0.04, 0.96], [0.618, 0.618], color="#334155", linewidth=1.0)
+    ax_info.text(0.05, 0.585, table_title, color="#E2E8F0", fontsize=8.6, fontweight="bold")
 
-    y_row = 0.482
-    for d in ev["dams"][:6]:
+    ax_info.text(0.05, 0.548, "Central / Sistema", color="#94A3B8", fontsize=7.6, fontweight="bold")
+    ax_info.text(0.62, 0.548, "Dist.", color="#94A3B8", fontsize=7.6, fontweight="bold", ha="right")
+    ax_info.text(0.95, 0.548, "Protocolo", color="#94A3B8", fontsize=7.6, fontweight="bold", ha="right")
+
+    n_rows = max(1, len(table_dams))
+    avail_h = 0.435 if extra_risk == 0 else 0.405
+    step_y = min(0.068, avail_h / n_rows)
+    row_h = step_y * 0.80
+    font_sz = 8.4 if n_rows <= 7 else 7.6
+
+    y_row = 0.510
+    for d in table_dams:
         if d["inspection"] == "OBLIGATORIA":
             p_txt, p_col = "INSPECCIÓN", "#EF4444"
         elif d["inspection"] == "PREVENTIVA":
@@ -900,15 +943,22 @@ def render_earthquake_map(ev):
             p_txt, p_col = "NORMAL", "#22C55E"
 
         row_bg = "#17253B" if d["system"] == "GRIJALVA" else "#131F33"
-        rb = FancyBboxPatch((0.04, y_row - 0.022), 0.92, 0.058, boxstyle="round,pad=0.005,rounding_size=0.012",
+        rb = FancyBboxPatch((0.04, y_row - row_h * 0.5), 0.92, row_h, boxstyle="round,pad=0.003,rounding_size=0.010",
                             facecolor=row_bg, edgecolor="#0D9488" if d["system"] == "GRIJALVA" else "#1E293B", linewidth=0.8)
         ax_info.add_patch(rb)
 
         sys_lbl = f"{d['name']}  ({d['system']})"
-        ax_info.text(0.06, y_row + 0.006, sys_lbl, color="white", fontsize=8.6, fontweight="bold" if d["system"] == "GRIJALVA" else "normal", va="center")
-        ax_info.text(0.60, y_row + 0.006, f"{d['dist_km']:.0f} km", color="#E2E8F0", fontsize=8.6, fontweight="bold", ha="right", va="center")
-        ax_info.text(0.94, y_row + 0.006, p_txt, color=p_col, fontsize=8.2, fontweight="bold", ha="right", va="center")
-        y_row -= 0.072
+        ax_info.text(0.06, y_row, sys_lbl, color="white", fontsize=font_sz, fontweight="bold" if d["system"] == "GRIJALVA" else "normal", va="center")
+        ax_info.text(0.62, y_row, f"{d['dist_km']:.0f} km", color="#E2E8F0", fontsize=font_sz, fontweight="bold", ha="right", va="center")
+        ax_info.text(0.94, y_row, p_txt, color=p_col, fontsize=font_sz - 0.3, fontweight="bold", ha="right", va="center")
+        y_row -= step_y
+
+    if extra_risk > 0:
+        ax_info.text(
+            0.05, 0.088,
+            f"+ {extra_risk} centrales adicionales en radio preventivo (ver lista completa en mensaje)",
+            color="#F59E0B", fontsize=7.3, fontweight="bold", va="center"
+        )
 
     # Pie de ficha con reglas de protocolo
     ax_info.text(
