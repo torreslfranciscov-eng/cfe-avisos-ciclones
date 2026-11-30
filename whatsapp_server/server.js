@@ -25,6 +25,7 @@ const {
     detectCrpFromText
 } = require('./embalses_reporter');
 const { askCentinelaAI, clearUserHistory } = require('./ai_assistant');
+const { createAzureAuthSync } = require('./azure_auth_sync');
 
 const app = express();
 app.use(cors());
@@ -43,6 +44,15 @@ const AZURE_ACCOUNT = process.env.AZURE_STORAGE_ACCOUNT || 'reportegeneracion';
 const _K_DEF = [29, 79, 88, 72, 77, 100, 26, 111, 104, 72, 64, 90, 67, 122, 122, 77, 120, 107, 1, 100, 80, 25, 112, 68, 64, 78, 108, 96, 27, 31, 71, 108, 73, 105, 123, 115, 5, 27, 110, 76, 19, 72, 27, 103, 1, 64, 125, 29, 100, 122, 1, 111, 89, 100, 30, 71, 90, 115, 75, 108, 121, 96, 112, 109, 124, 82, 127, 75, 72, 102, 71, 121, 98, 24, 108, 78, 1, 107, 121, 94, 100, 96, 70, 109, 114, 93, 23, 23];
 const AZURE_KEY = process.env.AZURE_STORAGE_KEY || _K_DEF.map(c => String.fromCharCode(c ^ 42)).join('');
 const AZURE_CONTAINER = process.env.AZURE_STORAGE_CONTAINER || 'unidades';
+const AUTH_FOLDER = path.join(__dirname, 'auth_info_baileys');
+
+const authSync = createAzureAuthSync({
+    account: AZURE_ACCOUNT,
+    key: AZURE_KEY,
+    container: process.env.WA_AUTH_AZURE_CONTAINER || AZURE_CONTAINER,
+    blobName: process.env.WA_AUTH_AZURE_BLOB || 'baileys_auth/cfe_avisos_session.json.gz',
+    disabled: String(process.env.WA_AUTH_SYNC_DISABLED || '').toLowerCase() === 'true'
+});
 
 // Registro de IDs enviados por el bot para evitar bucles infinitos
 const botSentMessageIds = new Set();
@@ -125,13 +135,14 @@ function getMenuText() {
 // Endpoint para cerrar sesión y reiniciar QR
 app.get('/logout', async (req, res) => {
     try {
+        authSync.cancelPendingBackup();
         if (waSock) {
             try { await waSock.logout(); } catch(e) {}
         }
-        const authFolder = path.join(__dirname, 'auth_info_baileys');
-        if (fs.existsSync(authFolder)) {
-            fs.rmSync(authFolder, { recursive: true, force: true });
+        if (fs.existsSync(AUTH_FOLDER)) {
+            fs.rmSync(AUTH_FOLDER, { recursive: true, force: true });
         }
+        await authSync.deleteAuthFromAzure();
         clientStatus = 'INITIALIZING';
         latestQrDataUrl = null;
         setTimeout(startBaileys, 1000);
@@ -1496,12 +1507,23 @@ async function startBaileys() {
             waSock = null;
         }
 
-        const authFolder = path.join(__dirname, 'auth_info_baileys');
+        const authFolder = AUTH_FOLDER;
         if (!fs.existsSync(authFolder)) {
             fs.mkdirSync(authFolder, { recursive: true });
         }
 
+        await authSync.restoreAuthFromAzure(authFolder);
+
         const { state, saveCreds } = await useMultiFileAuthState(authFolder);
+
+        // Sincronizar también cambios de llaves Signal (session-*, sender-key-*, etc.)
+        if (state && state.keys && typeof state.keys.set === 'function') {
+            const origKeysSet = state.keys.set.bind(state.keys);
+            state.keys.set = async (data) => {
+                await origKeysSet(data);
+                authSync.scheduleAuthBackup(authFolder, 'keys.set', 8000);
+            };
+        }
 
         let version = [2, 3000, 1043857760];
         try {
@@ -1523,7 +1545,10 @@ async function startBaileys() {
             generateHighQualityLinkPreview: true
         });
 
-        waSock.ev.on('creds.update', saveCreds);
+        waSock.ev.on('creds.update', async () => {
+            await saveCreds();
+            authSync.scheduleAuthBackup(authFolder, 'creds.update', 4000);
+        });
 
         waSock.ev.on('messages.upsert', async (m) => {
             // Baileys emite 'notify' para mensajes entrantes de terceros y 'append' para mensajes enviados desde tu propio teléfono (fromMe).
@@ -1622,9 +1647,11 @@ async function startBaileys() {
                 }
                 if (isLoggedOut || statusCode === DisconnectReason.loggedOut || statusCode === 401) {
                     console.log('Sesión cerrada formalmente (loggedOut). Limpiando credenciales antiguas para generar nuevo QR...');
+                    authSync.cancelPendingBackup();
                     try {
                         fs.rmSync(authFolder, { recursive: true, force: true });
                     } catch (e) {}
+                    await authSync.deleteAuthFromAzure();
                 }
                 isStarting = false;
                 const waitTime = statusCode === 440 ? 5000 : 3000;
@@ -1635,6 +1662,7 @@ async function startBaileys() {
                 latestQrDataUrl = null;
                 lastErrorMsg = null;
                 isStarting = false;
+                authSync.scheduleAuthBackup(authFolder, 'connection.open', 1500);
                 iniciarCronEmbalses();
             }
         });
@@ -1646,6 +1674,22 @@ async function startBaileys() {
         setTimeout(startBaileys, 5000);
     }
 }
+
+let isShuttingDown = false;
+async function handleShutdown(signal) {
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    console.log(`🛑 Señal ${signal} recibida. Respaldando sesión de WhatsApp antes de salir...`);
+    try {
+        await Promise.race([
+            authSync.flushAuthBackup(AUTH_FOLDER, signal),
+            new Promise((resolve) => setTimeout(resolve, 4000))
+        ]);
+    } catch (e) {}
+    process.exit(0);
+}
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+process.on('SIGINT', () => handleShutdown('SIGINT'));
 
 app.listen(PORT, () => {
     console.log(`🚀 Servidor WhatsApp CFE & Centinela Bot escuchando en http://localhost:${PORT}`);
