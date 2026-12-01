@@ -12,6 +12,7 @@ const {
     useMultiFileAuthState,
     DisconnectReason,
     fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     Browsers,
     downloadMediaMessage
 } = require('@whiskeysockets/baileys');
@@ -1681,12 +1682,33 @@ async function startBaileys() {
             };
         }
 
-        let version = [2, 3000, 1043857760];
-        try {
-            const vObj = await fetchLatestBaileysVersion();
-            if (vObj && vObj.version) version = vObj.version;
-        } catch (e) {
-            console.log('Using default Baileys version:', e.message);
+        // Versión del protocolo: un valor desactualizado provoca cierre inmediato con status 405.
+        let version = null;
+        if (typeof fetchLatestWaWebVersion === 'function') {
+            try {
+                const wv = await fetchLatestWaWebVersion({});
+                if (wv && Array.isArray(wv.version) && wv.version.length === 3) {
+                    version = wv.version;
+                    console.log(`Usando versión WA Web en vivo: ${version.join('.')}`);
+                }
+            } catch (e) {
+                console.log('No se pudo obtener versión WA Web en vivo:', e.message);
+            }
+        }
+        if (!version) {
+            try {
+                const vObj = await fetchLatestBaileysVersion();
+                if (vObj && vObj.version) {
+                    version = vObj.version;
+                    console.log(`Usando versión del repositorio Baileys: ${version.join('.')}`);
+                }
+            } catch (e) {
+                console.log('No se pudo obtener versión del repositorio Baileys:', e.message);
+            }
+        }
+        if (!version) {
+            version = [2, 3000, 1043857760];
+            console.log(`Usando versión por defecto: ${version.join('.')}`);
         }
 
         waSock = makeWASocket({
