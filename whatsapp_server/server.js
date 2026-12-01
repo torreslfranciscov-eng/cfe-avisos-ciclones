@@ -158,6 +158,10 @@ app.get('/status', (req, res) => {
     res.json({
         status: clientStatus,
         isReady: clientStatus === 'READY',
+        hasQr: !!latestQrDataUrl,
+        lastError: lastErrorMsg,
+        consecutiveCloses: consecutiveCloses,
+        lastCloseAt: lastCloseAt,
         webhookUrl: webhookUrl,
         port: PORT
     });
@@ -1642,6 +1646,8 @@ app.get('/api/sismos/dispatch-now', async (req, res) => {
 });
 
 let isStarting = false;
+let consecutiveCloses = 0;
+let lastCloseAt = null;
 
 async function startBaileys() {
     if (isStarting) return;
@@ -1788,8 +1794,11 @@ async function startBaileys() {
             if (connection === 'close') {
                 const statusCode = (lastDisconnect?.error)?.output?.statusCode;
                 const isLoggedOut = statusCode === DisconnectReason.loggedOut;
-                lastErrorMsg = `Close status: ${statusCode}`;
-                console.log(`Conexión cerrada (status: ${statusCode}). Reconectando...`);
+                const closeMsg = (lastDisconnect?.error)?.message || '';
+                lastErrorMsg = `Close status: ${statusCode} ${closeMsg}`.trim();
+                consecutiveCloses += 1;
+                lastCloseAt = new Date().toISOString();
+                console.log(`Conexión cerrada (status: ${statusCode}${closeMsg ? ', ' + closeMsg : ''}) [consecutivas: ${consecutiveCloses}]. Reconectando...`);
                 clientStatus = 'DISCONNECTED';
                 if (temporizadorEmbalses) {
                     clearInterval(temporizadorEmbalses);
@@ -1803,8 +1812,11 @@ async function startBaileys() {
                     clearInterval(temporizadorSismos);
                     temporizadorSismos = null;
                 }
-                if (isLoggedOut || statusCode === DisconnectReason.loggedOut || statusCode === 401) {
-                    console.log('Sesión cerrada formalmente (loggedOut). Limpiando credenciales antiguas para generar nuevo QR...');
+                const sessionUnusable = [401, 403, 411, 500].includes(statusCode) ||
+                    (consecutiveCloses >= 12 && statusCode !== 440);
+                if (isLoggedOut || statusCode === DisconnectReason.loggedOut || sessionUnusable) {
+                    console.log(`Sesión inutilizable (status ${statusCode}, cierres consecutivos: ${consecutiveCloses}). Limpiando credenciales locales y de Azure para generar nuevo QR...`);
+                    consecutiveCloses = 0;
                     authSync.cancelPendingBackup();
                     try {
                         fs.rmSync(authFolder, { recursive: true, force: true });
@@ -1812,10 +1824,11 @@ async function startBaileys() {
                     await authSync.deleteAuthFromAzure();
                 }
                 isStarting = false;
-                const waitTime = statusCode === 440 ? 5000 : 3000;
+                const waitTime = statusCode === 440 ? 20000 : Math.min(3000 * Math.max(1, consecutiveCloses), 30000);
                 setTimeout(startBaileys, waitTime);
             } else if (connection === 'open') {
                 console.log('✅ Conexión establecida con WhatsApp con éxito!');
+                consecutiveCloses = 0;
                 clientStatus = 'READY';
                 latestQrDataUrl = null;
                 lastErrorMsg = null;
