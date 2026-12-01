@@ -1646,6 +1646,64 @@ app.get('/api/sismos/dispatch-now', async (req, res) => {
     }
 });
 
+// Resuelve la versión del protocolo de WhatsApp Web. Una versión desactualizada provoca status 405.
+const BAILEYS_STALE_VERSION = '2.3000.1043857760';
+function parseWaVersion(str) {
+    const m = String(str || '').match(/(\d+)\.(\d+)\.(\d+)/);
+    return m ? [parseInt(m[1], 10), parseInt(m[2], 10), parseInt(m[3], 10)] : null;
+}
+async function resolveWaVersion() {
+    const envV = parseWaVersion(process.env.WA_VERSION);
+    if (envV) {
+        console.log(`Usando versión WA fijada por WA_VERSION: ${envV.join('.')}`);
+        return envV;
+    }
+    // 1) WhatsApp Web en vivo (sw.js)
+    try {
+        const wv = await fetchLatestWaWebVersion({});
+        if (wv && wv.isLatest && Array.isArray(wv.version)) {
+            console.log(`Versión WA Web en vivo (sw.js): ${wv.version.join('.')}`);
+            return wv.version;
+        }
+        console.log('sw.js no entregó versión válida:', (wv && wv.error && (wv.error.message || wv.error)) || 'sin detalle');
+    } catch (e) {
+        console.log('Error consultando sw.js:', e.message);
+    }
+    // 2) Feeds públicos alternos (wppconnect wa-version)
+    const feeds = [
+        'https://raw.githubusercontent.com/wppconnect-team/wa-version/main/versions.json'
+    ];
+    for (const url of feeds) {
+        try {
+            const ctl = new AbortController();
+            const t = setTimeout(() => ctl.abort(), 10000);
+            const r = await fetch(url, { signal: ctl.signal });
+            clearTimeout(t);
+            if (!r.ok) throw new Error(`HTTP ${r.status}`);
+            const d = await r.json();
+            const cand = [d.currentVersion, d.currentBeta, d.currentAlpha, ...((d.versions || []).map(v => v.version))];
+            for (const c of cand) {
+                const v = parseWaVersion(c);
+                if (v && v.join('.') !== BAILEYS_STALE_VERSION) {
+                    console.log(`Versión WA desde feed alterno: ${v.join('.')}`);
+                    return v;
+                }
+            }
+        } catch (e) {
+            console.log(`Feed alterno falló (${url}):`, e.message);
+        }
+    }
+    // 3) Repositorio Baileys / valor por defecto (pueden estar desactualizados)
+    try {
+        const vObj = await fetchLatestBaileysVersion();
+        if (vObj && vObj.version) {
+            console.log(`Versión del repositorio Baileys (posiblemente desactualizada): ${vObj.version.join('.')}`);
+            return vObj.version;
+        }
+    } catch (e) {}
+    return [2, 3000, 1056633114];
+}
+
 let isStarting = false;
 let consecutiveCloses = 0;
 let lastCloseAt = null;
@@ -1682,34 +1740,7 @@ async function startBaileys() {
             };
         }
 
-        // Versión del protocolo: un valor desactualizado provoca cierre inmediato con status 405.
-        let version = null;
-        if (typeof fetchLatestWaWebVersion === 'function') {
-            try {
-                const wv = await fetchLatestWaWebVersion({});
-                if (wv && Array.isArray(wv.version) && wv.version.length === 3) {
-                    version = wv.version;
-                    console.log(`Usando versión WA Web en vivo: ${version.join('.')}`);
-                }
-            } catch (e) {
-                console.log('No se pudo obtener versión WA Web en vivo:', e.message);
-            }
-        }
-        if (!version) {
-            try {
-                const vObj = await fetchLatestBaileysVersion();
-                if (vObj && vObj.version) {
-                    version = vObj.version;
-                    console.log(`Usando versión del repositorio Baileys: ${version.join('.')}`);
-                }
-            } catch (e) {
-                console.log('No se pudo obtener versión del repositorio Baileys:', e.message);
-            }
-        }
-        if (!version) {
-            version = [2, 3000, 1043857760];
-            console.log(`Usando versión por defecto: ${version.join('.')}`);
-        }
+        const version = await resolveWaVersion();
 
         waSock = makeWASocket({
             version,
