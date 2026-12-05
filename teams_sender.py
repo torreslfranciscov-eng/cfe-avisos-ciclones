@@ -10,7 +10,12 @@ import requests
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
-DEFAULT_TEAMS_WEBHOOK = "https://defaultd57455e9c73f45d7ad9e430426491d.f9.environment.api.powerplatform.com:443/powerautomate/automations/direct/workflows/506d5d93099843298e5d0d1ee10e9dfb/triggers/manual/paths/invoke?api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sv=1.0&sig=GjsXBNxPbcFQtm-hD61szTrl8M-EVxXXqB-FzN-7zuI"
+DEFAULT_TEAMS_WEBHOOK = ""
+
+
+def is_teams_enabled():
+    """Devuelve True solo si TEAMS_ENABLED está explícitamente activo ('true'/'1'/'yes'/'on')."""
+    return os.getenv("TEAMS_ENABLED", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 def send_cyclone_teams(cyclone_data, docx_path=None):
@@ -19,6 +24,10 @@ def send_cyclone_teams(cyclone_data, docx_path=None):
     con el resumen meteorológico, tabla de condiciones técnicas, imágenes satelitales/cono
     y enlaces directos para descarga.
     """
+    if not is_teams_enabled():
+        logging.info("[TEAMS] Notificaciones a Microsoft Teams desactivadas (TEAMS_ENABLED!=true). Se omite el envío.")
+        return False
+
     webhook_url = os.getenv("TEAMS_WEBHOOK_URL", DEFAULT_TEAMS_WEBHOOK).strip()
     if not webhook_url:
         logging.info("[TEAMS] Webhook no configurado. Se omite el envío a Teams.")
@@ -280,6 +289,10 @@ def send_cyclone_teams(cyclone_data, docx_path=None):
 
 def send_captura_form_teams():
     """Envía la tarjeta con el formulario de Captura Diaria de Guardia al canal de Teams."""
+    if not is_teams_enabled():
+        logging.info("[TEAMS] Notificaciones a Microsoft Teams desactivadas (TEAMS_ENABLED!=true). Se omite formulario.")
+        return False
+
     webhook_url = os.getenv("TEAMS_WEBHOOK_URL", DEFAULT_TEAMS_WEBHOOK).strip()
     if not webhook_url:
         logging.info("[TEAMS] Webhook no configurado para envío de formulario.")

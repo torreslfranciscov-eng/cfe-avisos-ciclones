@@ -22,7 +22,7 @@ from report_generator import generate_word_report
 from email_sender import send_cyclone_email, send_whatsapp_disconnected_alert
 from telegram_sender import send_cyclone_telegram, handle_incoming_telegram_update
 from whatsapp_sender import send_cyclone_whatsapp
-from teams_sender import send_cyclone_teams
+from teams_sender import send_cyclone_teams, is_teams_enabled
 from centinela_bot import handle_incoming_whatsapp_message, handle_incoming_teams_message, get_azure_blob_bytes
 from chart_generator import (
     render_embalses_dashboard,
@@ -221,7 +221,7 @@ def index():
     smtp_configured = bool(os.getenv("SMTP_USER") and os.getenv("EMAIL_TO"))
     telegram_configured = bool(os.getenv("TELEGRAM_BOT_TOKEN") and os.getenv("TELEGRAM_CHAT_ID"))
     whatsapp_configured = bool(os.getenv("WHATSAPP_TO"))
-    teams_configured = True
+    teams_configured = is_teams_enabled()
 
     html = """
     <!DOCTYPE html>
@@ -303,7 +303,11 @@ def index():
                                 <h5 class="card-title mb-1">👥 Microsoft Teams</h5>
                                 <p class="text-muted small mb-0">Canal: <strong>Avisos Ciclones</strong> • Adaptive Cards 1.4 con fotos satelitales y conos</p>
                             </div>
+                            {% if teams_configured %}
                             <span class="badge bg-success fs-6">🟢 Conectado</span>
+                            {% else %}
+                            <span class="badge bg-secondary fs-6">⚪ Desactivado</span>
+                            {% endif %}
                         </div>
                     </div>
                 </div>
