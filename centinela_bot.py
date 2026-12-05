@@ -97,25 +97,57 @@ def get_cfe_network_health_text(crp=None, only_issues=True):
     return data.get("resumen_texto") or "⚠️ No se pudo consultar la salud de la red."
 
 
-def get_cfe_rainfall_by_basin_text(cutoff_hour=6):
-    data = fetch_cfe_mirror("/api/v1/rainfall-cut/by-basin", {"cutoff_hour": cutoff_hour})
+def get_cfe_rainfall_by_basin_text(cutoff_hour=6, mode="daily", cuenca=None):
+    params = {"cutoff_hour": cutoff_hour, "mode": mode}
+    if cuenca:
+        params["cuenca"] = cuenca
+        params["include_stations"] = "true"
+    data = fetch_cfe_mirror("/api/v1/rainfall-cut/by-basin", params)
     basins = data.get("data") or []
     rainy = [b for b in basins if (b.get("lamina_max_24h_mm") or 0) > 0]
+    is_partial = (data.get("mode") or mode) == "partial"
+    title = (
+        "CORTE PARCIAL DE LLUVIA POR CUENCA · CFE"
+        if is_partial
+        else "CORTE DE LLUVIA POR CUENCA (24H) · CFE"
+    )
     lines = [
-        "CORTE DE LLUVIA POR CUENCA · CFE",
+        title,
         f"📅 Corte: {data.get('cutoff_date_local', '')} ({cutoff_hour:02d}:00 h)",
         f"🕒 Ventana: {data.get('window_local', '')}",
         f"🌧️ Cuencas con lluvia: {data.get('basins_with_rain', 0)} de {data.get('basins_count', len(basins))}",
         "",
     ]
-    if not rainy:
-        lines.append("☀️ Sin precipitaciones registradas en las cuencas CFE durante el corte de 24 horas.")
+    if not basins and cuenca:
+        lines.append(f"⚠️ No se encontraron datos para la cuenca '{cuenca}'.")
+    elif not rainy:
+        period_lbl = "el corte parcial (06:01 a hora actual)" if is_partial else "el corte de 24 horas (06:01 ayer a 06:00 hoy)"
+        lines.append(f"☀️ Sin precipitaciones registradas durante {period_lbl}.")
     else:
         for b in rainy[:15]:
             lines.append(
                 f"🌧️ *{b['cuenca']}*: media {b['lamina_media_24h_mm']:.1f} mm · máx {b['lamina_max_24h_mm']:.1f} mm ({b.get('estacion_max_nombre') or 'N/D'}) [{b['estaciones_con_lluvia']}/{b['estaciones_con_datos']} est.]"
             )
+            if cuenca and b.get("estaciones"):
+                for st in b["estaciones"][:10]:
+                    if (st.get("acumulado_24h_mm") or 0) > 0:
+                        lines.append(f"   • {st.get('estacion') or st.get('id_asignado')}: {st['acumulado_24h_mm']:.1f} mm")
     return "\n".join(lines).strip()
+
+
+def _parse_rain_cut_query(text: str):
+    """Extrae modo ('daily'|'partial') y cuenca opcional de un mensaje de WhatsApp."""
+    low = (text or "").strip().lower()
+    mode = "partial" if "parcial" in low else "daily"
+    cleaned = low
+    for token in [
+        "16", "corte de lluvia", "corte lluvia", "corte parcial",
+        "lluvias por cuenca", "lluvia por cuenca", "lluvias cuenca", "lluvia cuenca",
+        "por cuenca", "cuenca", "parcial", "24h", "hoy", "actual", "de",
+    ]:
+        cleaned = cleaned.replace(token, " ")
+    cuenca = " ".join(cleaned.split()).strip(" ,.-:") or None
+    return mode, cuenca
 
 # Estado y caché en memoria
 mensajes_procesados = {}
@@ -345,10 +377,10 @@ def get_menu_text():
         "13️⃣ 🌊 Reporte Operativo de Embalses (Cotas, Δ 3h, NAMO y Mm³)\n"
         "14️⃣ 🚨 Alertas Hidráulicas, Avenidas y QA/QC en Tiempo Real\n"
         "15️⃣ 📋 Boletín Hidrológico Diario Integral (Balance Nacional)\n"
-        "16️⃣ 🌧️ Corte de Lluvia 24h por Cuenca (GOES en vivo)\n"
+        "16️⃣ 🌧️ Corte de Lluvia por Cuenca (24h o parcial)\n"
         "17️⃣ 📡 Salud de la Red Hidrométrica (QA/QC)\n"
         "6️⃣ 🤖 Consultar con IA\n\n"
-        "💡 *Tip:* Puedes filtrar por región (ej. `13 sureste`, `14 balsas`). En modo IA escribe 'volver'."
+        "💡 *Tip:* Puedes filtrar por región o cuenca (ej. `13 sureste`, `16 parcial`, `corte de lluvia mazatepec`). En modo IA escribe 'volver'."
     )
 
 
@@ -369,7 +401,8 @@ def _get_live_cfe_ai_context():
     for label, fn in [
         ("ESTADO ACTUAL DE EMBALSES CFE", lambda: get_cfe_embalses_text(None, 3)),
         ("ALERTAS ACTIVAS (CRÍTICAS Y PREVENTIVAS)", lambda: get_cfe_alerts_text(None, "CRITICA,ALERTA", None)),
-        ("CORTE DE LLUVIA 24H POR CUENCA", lambda: get_cfe_rainfall_by_basin_text(6)),
+        ("CORTE DE LLUVIA 24H POR CUENCA", lambda: get_cfe_rainfall_by_basin_text(6, mode="daily")),
+        ("CORTE PARCIAL DE LLUVIA POR CUENCA", lambda: get_cfe_rainfall_by_basin_text(6, mode="partial")),
         ("SALUD DE LA RED HIDROMÉTRICA", lambda: get_cfe_network_health_text(None, True)[:1400]),
     ]:
         try:
@@ -583,9 +616,16 @@ def handle_incoming_whatsapp_message(payload):
             logging.error(f"[CENTINELA] Error obteniendo boletín opción 15: {e}")
             send_wa_text(from_jid, "⚠️ No fue posible generar el boletín hidrológico diario.")
 
-    elif text == "16" or text.lower().startswith("16 ") or any(k in text.lower() for k in ["lluvia cuenca", "lluvias cuenca", "corte lluvia"]):
+    elif text == "16" or text.lower().startswith("16 ") or any(
+        k in text.lower()
+        for k in [
+            "lluvia cuenca", "lluvias cuenca", "lluvia por cuenca", "lluvias por cuenca",
+            "corte lluvia", "corte de lluvia", "corte parcial",
+        ]
+    ):
         try:
-            rep_text = get_cfe_rainfall_by_basin_text(cutoff_hour=6)
+            mode, cuenca = _parse_rain_cut_query(text)
+            rep_text = get_cfe_rainfall_by_basin_text(cutoff_hour=6, mode=mode, cuenca=cuenca)
             send_wa_text(from_jid, rep_text)
         except Exception as e:
             logging.error(f"[CENTINELA] Error obteniendo lluvia por cuenca opción 16: {e}")
