@@ -949,6 +949,12 @@ def download(filename):
 @app.route("/api/teams/centinela", methods=["POST"])
 def teams_centinela_webhook():
     """Webhook para recibir comandos de Microsoft Teams (Outgoing Webhook y Workflows)."""
+    if not is_teams_enabled():
+        logging.info("[TEAMS] Webhook de Centinela ignorado: Microsoft Teams desactivado.")
+        return jsonify({
+            "type": "message",
+            "text": "⚪ Centinela en Microsoft Teams está desactivado. Usa WhatsApp o Telegram."
+        }), 200
     # Verificación de seguridad informativa con el Token HMAC de Teams
     teams_tokens_raw = os.getenv("TEAMS_OUTGOING_TOKEN", "").strip()
     if teams_tokens_raw:
@@ -990,6 +996,11 @@ def teams_centinela_webhook():
 @app.route("/api/teams/trigger-captura", methods=["GET", "POST"])
 def trigger_teams_captura():
     """Lanza la publicación del formulario de captura de guardia directamente en el canal de Teams."""
+    if not is_teams_enabled():
+        return jsonify({
+            "success": False,
+            "message": "Microsoft Teams desactivado (TEAMS_ENABLED!=true)."
+        })
     from teams_sender import send_captura_form_teams
     success = send_captura_form_teams()
     return jsonify({

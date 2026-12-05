@@ -1024,6 +1024,13 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
     (Outgoing Webhooks y Flujos de Power Automate / Workflows).
     Soporta texto directo (@Centinela 2) y botones interactivos (Action.Submit).
     """
+    from teams_sender import is_teams_enabled
+    if not is_teams_enabled():
+        logging.info("[TEAMS] handle_incoming_teams_message omitido: Teams desactivado.")
+        return {
+            "type": "message",
+            "text": "⚪ Centinela en Microsoft Teams está desactivado. Usa WhatsApp o Telegram."
+        }
     import re
     server_base_url = (server_base_url or "https://cfe-avisos-ciclones-u6vh.onrender.com").rstrip("/")
 
