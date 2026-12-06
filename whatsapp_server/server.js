@@ -751,12 +751,26 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         body === '20' || cleanCmd.startsWith('20 ') ||
         ((cleanCmd.includes('grijalva') || cleanCmd.includes('sureste')) && cleanCmd.includes('parcial'))
     ) {
-        await notifyProcessing("Consultando corte parcial de lluvia Grijalva / Sureste por cuenca y estaciones...");
+        await notifyProcessing("Generando reporte parcial de lluvia Grijalva / Sureste...");
         try {
-            const rep = await getGrijalvaRainfallReport({ cutoffHour: 6, mode: 'partial' });
-            await sendMsg(rep.mensajeTexto);
-            await finishProcessing(true);
-            return;
+            const [chart, rep] = await Promise.all([
+                fetchLocalChartPng('/api/charts/lluvias-grijalva.png?cutoff_hour=6&mode=partial'),
+                getGrijalvaRainfallReport({ cutoffHour: 6, mode: 'partial' }).catch(() => null)
+            ]);
+            if (chart.ok && chart.buffer) {
+                await sendImg(chart.buffer, '🌧️ *Reporte parcial de precipitación · SPH Grijalva*', 'lluvia_parcial_grijalva.png');
+                if (rep && rep.mensajeTexto) {
+                    await sendMsg(rep.mensajeTexto);
+                }
+                await finishProcessing(true);
+                return;
+            }
+            if (rep && rep.mensajeTexto) {
+                await sendMsg(rep.mensajeTexto);
+                await finishProcessing(true);
+                return;
+            }
+            await finishProcessing(false);
         } catch (e) {
             console.error('[CENTINELA] Error consultando corte parcial Grijalva opción 20:', e.message);
             await sendMsg('⚠️ No fue posible consultar el corte parcial de lluvia de Grijalva en este momento.');
@@ -767,12 +781,26 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         ((cleanCmd.includes('grijalva') || cleanCmd.includes('sureste')) &&
          (cleanCmd.includes('lluvia') || cleanCmd.includes('corte') || cleanCmd.includes('precipitacion') || cleanCmd.includes('precipitación')))
     ) {
-        await notifyProcessing("Consultando corte de lluvia 24h Grijalva / Sureste por cuenca y estaciones...");
+        await notifyProcessing("Generando reporte de precipitación 24 horas Grijalva / Sureste...");
         try {
-            const rep = await getGrijalvaRainfallReport({ cutoffHour: 6, mode: 'daily' });
-            await sendMsg(rep.mensajeTexto);
-            await finishProcessing(true);
-            return;
+            const [chart, rep] = await Promise.all([
+                fetchLocalChartPng('/api/charts/lluvias-grijalva.png?cutoff_hour=6&mode=daily'),
+                getGrijalvaRainfallReport({ cutoffHour: 6, mode: 'daily' }).catch(() => null)
+            ]);
+            if (chart.ok && chart.buffer) {
+                await sendImg(chart.buffer, '🌧️ *Reporte de precipitación 24 horas · SPH Grijalva*', 'lluvia_24h_grijalva.png');
+                if (rep && rep.mensajeTexto) {
+                    await sendMsg(rep.mensajeTexto);
+                }
+                await finishProcessing(true);
+                return;
+            }
+            if (rep && rep.mensajeTexto) {
+                await sendMsg(rep.mensajeTexto);
+                await finishProcessing(true);
+                return;
+            }
+            await finishProcessing(false);
         } catch (e) {
             console.error('[CENTINELA] Error consultando corte 24h Grijalva opción 19:', e.message);
             await sendMsg('⚠️ No fue posible consultar el corte de lluvia 24h de Grijalva en este momento.');

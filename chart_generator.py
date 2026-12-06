@@ -641,3 +641,147 @@ def render_dam_hydrograph_72h(dam_query: str) -> tuple[bytes, str]:
     ax1.legend(loc="lower left", fontsize=8.5, frameon=True, facecolor="white")
     caption = f"📈 *Hidrograma 72h — {match['estacion']} {tag}* | Nivel: {match['nivel_actual']:.2f} {match['unidad']} | Δ 3h: {dm_s} | Útil: {util_s} ({pct_s})"
     return _fig_to_png_bytes(fig), caption
+
+
+def _format_window_cfe(window_local: str) -> str:
+    """Convierte '2026-12-04 06:01 -> 2026-12-05 06:00 (UTC-6)' en 'De 04/12/2026 06:01 a 05/12/2026 06:00'."""
+    if not window_local or "->" not in window_local:
+        return window_local or ""
+    try:
+        left, right = [p.strip() for p in window_local.split("->", 1)]
+        right = right.split("(")[0].strip()
+        dt_s = datetime.datetime.strptime(left, "%Y-%m-%d %H:%M")
+        dt_e = datetime.datetime.strptime(right, "%Y-%m-%d %H:%M")
+        return f"De {dt_s:%d/%m/%Y %H:%M} a {dt_e:%d/%m/%Y %H:%M}"
+    except Exception:
+        return window_local
+
+
+def render_grijalva_rainfall_report(cutoff_hour: int = 6, mode: str = "daily") -> bytes:
+    """Genera el reporte tabular institucional CFE (SPH Grijalva) con barras verdes por estación."""
+    from matplotlib.patches import Rectangle
+
+    mode_norm = "partial" if str(mode).lower() in ("partial", "parcial") else "daily"
+    data = _fetch_mirror("/api/v1/rainfall-cut/by-basin", {
+        "cutoff_hour": cutoff_hour,
+        "mode": mode_norm,
+        "crp": "SURESTE",
+        "include_stations": "true",
+    })
+    raw_basins = data.get("data") or []
+    is_partial = (data.get("mode") or mode_norm) == "partial"
+
+    order = {"angostura": 0, "chicoasen": 1, "malpaso": 2, "penitas": 3}
+    raw_basins.sort(key=lambda b: (order.get(_strip_accents(b.get("cuenca", "")), 99), b.get("cuenca", "")))
+
+    # Filtrar estaciones con lluvia > 0 mm en cada subcuenca (formato institucional CFE)
+    sections = []
+    max_all = 0.0
+    for b in raw_basins:
+        rainy_st = [
+            st for st in (b.get("estaciones") or [])
+            if float(st.get("acumulado_24h_mm") or 0.0) > 0.0
+        ]
+        if not rainy_st:
+            continue
+        rainy_st.sort(key=lambda s: _strip_accents(s.get("estacion") or s.get("id_asignado") or ""))
+        vals = [float(s.get("acumulado_24h_mm") or 0.0) for s in rainy_st]
+        max_all = max(max_all, max(vals))
+        avg_val = sum(vals) / len(vals)
+        sections.append({
+            "cuenca": b.get("cuenca") or "Subcuenca",
+            "stations": rainy_st,
+            "avg": avg_val,
+        })
+
+    scale_max = max(max_all * 1.12, 10.0)
+    total_station_rows = sum(len(s["stations"]) for s in sections)
+    n_sections = len(sections)
+
+    # Cálculo dinámico de altura
+    row_h = 0.34
+    sec_hdr_h = 0.36
+    sec_ftr_h = 0.34
+    top_h = 1.95
+    footer_h = 0.90
+    body_h = (n_sections * (sec_hdr_h + sec_ftr_h) + total_station_rows * row_h) if sections else 0.70
+    fig_h = max(4.2, top_h + body_h + footer_h)
+
+    fig = plt.figure(figsize=(8.2, fig_h), facecolor="#FFFFFF")
+    ax = fig.add_axes([0.03, 0.02, 0.94, 0.96])
+    ax.set_xlim(0, 10.0)
+    ax.set_ylim(0, fig_h)
+    ax.axis("off")
+
+    # 1) Encabezado con logo CFE y título
+    y = fig_h - 0.35
+    ax.text(0.85, y + 0.02, "CFE", fontsize=22, fontweight="bold", color="#006B38", ha="center", va="center")
+    ax.text(0.85, y - 0.24, "COMISIÓN FEDERAL DE ELECTRICIDAD", fontsize=5.2, fontweight="bold", color="#1F2937", ha="center", va="center")
+
+    title_txt = "Reporte parcial de precipitación." if is_partial else "Reporte de precipitación 24 horas."
+    sub_txt = _format_window_cfe(data.get("window_local", ""))
+    ax.text(3.0, y + 0.05, title_txt, fontsize=13.5, fontweight="bold", color="#00793F", ha="left", va="center")
+    ax.text(3.0, y - 0.22, sub_txt, fontsize=9.2, style="italic", color="#1F2937", ha="left", va="center")
+
+    # 2) Barra Estación / Prec. (mm)
+    y -= 0.72
+    ax.add_patch(Rectangle((0.15, y), 9.70, 0.38, facecolor="#006B38", edgecolor="none"))
+    ax.text(0.28, y + 0.19, "Estación", fontsize=9.5, fontweight="bold", color="#FFFFFF", va="center", ha="left")
+    ax.text(9.72, y + 0.19, "Prec. (mm)", fontsize=9.5, fontweight="bold", color="#FFFFFF", va="center", ha="right")
+
+    # 3) Sub-barra SPH Grijalva
+    y -= 0.36
+    ax.add_patch(Rectangle((0.15, y), 9.70, 0.36, facecolor="#004725", edgecolor="none"))
+    ax.text(0.28, y + 0.18, "SPH Grijalva", fontsize=9.5, fontweight="bold", color="#FFFFFF", va="center", ha="left")
+
+    # 4) Secciones por subcuenca
+    if not sections:
+        y -= 0.65
+        ax.add_patch(Rectangle((0.15, y), 9.70, 0.65, facecolor="#F3F4F6", edgecolor="none"))
+        ax.text(5.0, y + 0.325, "Sin precipitaciones registradas en SPH Grijalva durante el periodo.", fontsize=9.5, color="#475569", va="center", ha="center")
+    else:
+        for sec in sections:
+            y -= sec_hdr_h
+            ax.add_patch(Rectangle((0.15, y), 9.70, sec_hdr_h, facecolor="#008446", edgecolor="none"))
+            ax.text(0.28, y + sec_hdr_h / 2, f"Subcuenca: {sec['cuenca']}", fontsize=9.2, style="italic", color="#FFFFFF", va="center", ha="left")
+
+            for idx, st in enumerate(sec["stations"]):
+                y -= row_h
+                bg = "#FFFFFF" if idx % 2 == 0 else "#F3F4F6"
+                ax.add_patch(Rectangle((0.15, y), 9.70, row_h, facecolor=bg, edgecolor="none"))
+
+                name = (st.get("estacion") or st.get("id_asignado") or "Estación").strip()
+                if len(name) > 25:
+                    name = name[:24] + "…"
+                mm = float(st.get("acumulado_24h_mm") or 0.0)
+
+                ax.text(0.28, y + row_h / 2, name, fontsize=8.8, color="#1F2937", va="center", ha="left")
+
+                # Barra verde con borde verde oscuro (sin tocar el texto)
+                bar_x = 3.25
+                bar_w = 5.45
+                bar_h = 0.17
+                bar_y = y + (row_h - bar_h) / 2
+                ax.add_patch(Rectangle((bar_x, bar_y), bar_w, bar_h, facecolor="none", edgecolor="#2E7D32", linewidth=0.75))
+                fill_w = max(0.04, min(bar_w, bar_w * (mm / scale_max)))
+                ax.add_patch(Rectangle((bar_x, bar_y), fill_w, bar_h, facecolor="#32A829", edgecolor="none"))
+
+                ax.text(9.65, y + row_h / 2, f"{mm:.1f}", fontsize=8.8, color="#1F2937", va="center", ha="right")
+
+            y -= sec_ftr_h
+            ax.add_patch(Rectangle((0.15, y), 9.70, sec_ftr_h, facecolor="#D8DADC", edgecolor="none"))
+            ax.text(0.28, y + sec_ftr_h / 2, f"Promedio Subcuenca: {sec['avg']:.1f} mm", fontsize=8.8, color="#006B38", va="center", ha="left")
+
+    # 5) Pie de observación
+    y -= 0.72
+    ax.add_patch(Rectangle((0.15, y), 9.70, 0.72, facecolor="#A6A9AB", edgecolor="none"))
+    if is_partial:
+        obs1 = "Observación: Los datos reportados son PREELIMINARES,"
+        obs2 = "los datos oficiales se validan a las 07:00 horas."
+    else:
+        obs1 = "Observación: Corte de precipitación 24 horas (06:01 a 06:00 h),"
+        obs2 = "generado en tiempo real desde la red hidrométrica CFE."
+    ax.text(0.28, y + 0.48, obs1, fontsize=8.6, color="#FFFFFF", va="center", ha="left")
+    ax.text(0.28, y + 0.24, obs2, fontsize=8.6, color="#FFFFFF", va="center", ha="left")
+
+    return _fig_to_png_bytes(fig)

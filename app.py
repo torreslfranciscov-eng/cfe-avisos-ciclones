@@ -27,6 +27,7 @@ from centinela_bot import handle_incoming_whatsapp_message, handle_incoming_team
 from chart_generator import (
     render_embalses_dashboard,
     render_rainfall_basins_chart,
+    render_grijalva_rainfall_report,
     render_daily_bulletin_infographic,
     render_network_health_dashboard,
     render_dam_hydrograph_72h,
@@ -1075,6 +1076,18 @@ def chart_lluvias_png():
         return Response(png, mimetype="image/png", headers={"Cache-Control": "no-cache"})
     except Exception as e:
         logging.error(f"[CHARTS] Error en lluvias.png: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/charts/lluvias-grijalva.png", methods=["GET"])
+def chart_lluvias_grijalva_png():
+    try:
+        cutoff_hour = int(request.args.get("cutoff_hour", "6"))
+        mode = request.args.get("mode", "daily")
+        png = render_grijalva_rainfall_report(cutoff_hour=cutoff_hour, mode=mode)
+        return Response(png, mimetype="image/png", headers={"Cache-Control": "no-cache"})
+    except Exception as e:
+        logging.error(f"[CHARTS] Error en lluvias-grijalva.png: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
