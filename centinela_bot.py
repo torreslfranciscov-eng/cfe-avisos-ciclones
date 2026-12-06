@@ -135,6 +135,55 @@ def get_cfe_rainfall_by_basin_text(cutoff_hour=6, mode="daily", cuenca=None):
     return "\n".join(lines).strip()
 
 
+def get_cfe_grijalva_rainfall_text(cutoff_hour=6, mode="daily"):
+    """Corte de lluvia 24h o parcial exclusivo de Grijalva (Sureste), desglosado por cuenca y estaciones."""
+    params = {
+        "cutoff_hour": cutoff_hour,
+        "mode": mode,
+        "crp": "SURESTE",
+        "include_stations": "true",
+    }
+    data = fetch_cfe_mirror("/api/v1/rainfall-cut/by-basin", params)
+    basins = data.get("data") or []
+    is_partial = (data.get("mode") or mode) == "partial"
+    title = (
+        "🌧️ CORTE PARCIAL DE LLUVIA · GRIJALVA (SURESTE)"
+        if is_partial
+        else "🌧️ CORTE DE LLUVIA 24H · GRIJALVA (SURESTE)"
+    )
+    lines = [
+        title,
+        f"📅 Corte: {data.get('cutoff_date_local', '')} ({cutoff_hour:02d}:00 h)",
+        f"🕒 Ventana: {data.get('window_local', '')}",
+        f"🏞️ Cuencas con lluvia: {data.get('basins_with_rain', 0)} de {data.get('basins_count', len(basins))}",
+        "",
+    ]
+    if not basins:
+        lines.append("⚠️ No se encontraron cuencas/estaciones de Grijalva (Sureste).")
+        return "\n".join(lines).strip()
+
+    for b in basins:
+        lines.append(
+            f"📍 *{b['cuenca']}* — media {b['lamina_media_24h_mm']:.1f} mm · máx {b['lamina_max_24h_mm']:.1f} mm [{b['estaciones_con_lluvia']}/{b['estaciones_con_datos']} est.]"
+        )
+        estaciones = b.get("estaciones") or []
+        con_dato = [st for st in estaciones if (st.get("lecturas") or 0) > 0]
+        if not con_dato:
+            lines.append("   • Sin lecturas registradas en la ventana.")
+        else:
+            for st in con_dato:
+                nombre = st.get("estacion") or st.get("id_asignado") or "Estación"
+                mm = float(st.get("acumulado_24h_mm") or 0.0)
+                icon = "🌧️" if mm > 0 else "▫️"
+                lines.append(f"   {icon} {nombre}: {mm:.1f} mm")
+        lines.append("")
+
+    tip_cmd = "18" if is_partial else "18 parcial"
+    tip_lbl = "corte 24h (6am a 6am)" if is_partial else "corte parcial (6am a hora actual)"
+    lines.append(f"💡 Envía `{tip_cmd}` para ver el {tip_lbl} de Grijalva.")
+    return "\n".join(lines).strip()
+
+
 def _parse_rain_cut_query(text: str):
     """Extrae modo ('daily'|'partial') y cuenca opcional de un mensaje de WhatsApp."""
     low = (text or "").strip().lower()
@@ -379,8 +428,9 @@ def get_menu_text():
         "15️⃣ 📋 Boletín Hidrológico Diario Integral (Balance Nacional)\n"
         "16️⃣ 🌧️ Corte de Lluvia por Cuenca (24h o parcial)\n"
         "17️⃣ 📡 Salud de la Red Hidrométrica (QA/QC)\n"
+        "18️⃣ 🏞️ Lluvia Grijalva / Sureste (por cuenca y estaciones)\n"
         "6️⃣ 🤖 Consultar con IA\n\n"
-        "💡 *Tip:* Puedes filtrar por región o cuenca (ej. `13 sureste`, `16 parcial`, `corte de lluvia mazatepec`). En modo IA escribe 'volver'."
+        "💡 *Tip:* Envía `18` (24h 6am-6am) o `18 parcial` (6am-hora actual) para Grijalva; `13 sureste`, `16 parcial`. En modo IA escribe 'volver'."
     )
 
 
@@ -615,6 +665,18 @@ def handle_incoming_whatsapp_message(payload):
         except Exception as e:
             logging.error(f"[CENTINELA] Error obteniendo boletín opción 15: {e}")
             send_wa_text(from_jid, "⚠️ No fue posible generar el boletín hidrológico diario.")
+
+    elif text == "18" or text.lower().startswith("18 ") or (
+        any(k in text.lower() for k in ["grijalva", "sureste"])
+        and any(k in text.lower() for k in ["lluvia", "lluvias", "corte", "parcial", "precipitacion", "precipitación"])
+    ):
+        try:
+            mode = "partial" if "parcial" in text.lower() else "daily"
+            rep_text = get_cfe_grijalva_rainfall_text(cutoff_hour=6, mode=mode)
+            send_wa_text(from_jid, rep_text)
+        except Exception as e:
+            logging.error(f"[CENTINELA] Error obteniendo lluvia Grijalva opción 18: {e}")
+            send_wa_text(from_jid, "⚠️ No fue posible consultar el corte de lluvia de Grijalva (Sureste).")
 
     elif text == "16" or text.lower().startswith("16 ") or any(
         k in text.lower()
