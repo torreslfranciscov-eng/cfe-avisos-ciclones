@@ -48,15 +48,29 @@ def _strip_accents(s: str) -> str:
 
 
 def _fetch_mirror(endpoint: str, params: dict | None = None, timeout: int = 25) -> dict:
+    import time
     clean = {k: v for k, v in (params or {}).items() if v is not None and v != ""}
-    r = requests.get(
-        f"{MIRROR_URL}{endpoint}",
-        headers={"X-API-Key": MIRROR_KEY, "Accept": "application/json", "User-Agent": "Centinela-Charts/1.0"},
-        params=clean,
-        timeout=timeout,
-    )
-    r.raise_for_status()
-    return r.json()
+    last_err = None
+    for attempt in range(3):
+        try:
+            r = requests.get(
+                f"{MIRROR_URL}{endpoint}",
+                headers={"X-API-Key": MIRROR_KEY, "Accept": "application/json", "User-Agent": "Centinela-Charts/1.0"},
+                params=clean,
+                timeout=timeout,
+            )
+            if r.status_code in (502, 503, 504) and attempt < 2:
+                time.sleep(2.0 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            return r.json()
+        except requests.RequestException as exc:
+            last_err = exc
+            if attempt < 2:
+                time.sleep(2.0 * (attempt + 1))
+                continue
+            raise
+    raise last_err
 
 
 def _fig_to_png_bytes(fig) -> bytes:

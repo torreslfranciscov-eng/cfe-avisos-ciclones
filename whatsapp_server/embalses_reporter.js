@@ -50,26 +50,41 @@ async function fetchMirrorJson(endpoint, params = {}, timeoutMs = 25000) {
     }
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url.toString(), {
-      method: 'GET',
-      headers: {
-        'X-API-Key': MIRROR_API_KEY,
-        'Accept': 'application/json',
-        'User-Agent': 'Centinela-CFE-Bot/2.0'
-      },
-      signal: controller.signal
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`HTTP ${res.status} en ${endpoint}: ${body.slice(0, 180)}`);
+  let lastErr = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(url.toString(), {
+        method: 'GET',
+        headers: {
+          'X-API-Key': MIRROR_API_KEY,
+          'Accept': 'application/json',
+          'User-Agent': 'Centinela-CFE-Bot/2.0'
+        },
+        signal: controller.signal
+      });
+      if ([502, 503, 504].includes(res.status) && attempt < 2) {
+        await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+        continue;
+      }
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        throw new Error(`HTTP ${res.status} en ${endpoint}: ${body.slice(0, 180)}`);
+      }
+      return await res.json();
+    } catch (err) {
+      lastErr = err;
+      if (attempt < 2) {
+        await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
+        continue;
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
     }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
   }
+  throw lastErr;
 }
 
 /**
