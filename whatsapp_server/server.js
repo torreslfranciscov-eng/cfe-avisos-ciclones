@@ -22,6 +22,7 @@ const {
     getNetworkHealthReport,
     getDailyBulletinReport,
     getRainfallByBasinReport,
+    getGrijalvaRainfallReport,
     buildScheduled3hMessage,
     detectCrpFromText
 } = require('./embalses_reporter');
@@ -128,6 +129,8 @@ function getMenuText() {
         "16️⃣ 🌧️ Gráfica de Lluvia 24h por Cuenca (GOES en vivo)\n" +
         "17️⃣ 📡 Tablero de Salud de la Red Hidrométrica (QA/QC)\n" +
         "18️⃣ 🌎 Monitor de Sismos en México (SSN / USGS + Mapa)\n" +
+        "19️⃣ 🌧️ Corte de Lluvia 24h Grijalva / Sureste (6am a 6am)\n" +
+        "20️⃣ 🌧️ Corte Parcial de Lluvia Grijalva / Sureste (6am a hora actual)\n" +
         "📈 *Hidrograma 72h:* escribe `grafica <presa>` (ej. `grafica chicoasen`)\n" +
         "6️⃣ 🤖 Consultar con IA (Gemini + Telemetría CFE)\n\n" +
         "💡 *Tip:* Filtra por región (ej. `13 sureste`, `14 balsas`). En modo IA escribe 'volver'."
@@ -742,6 +745,37 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         } catch (e) {
             console.error('[CENTINELA] Error generando boletín diario opción 15:', e.message);
             await sendMsg('⚠️ No fue posible generar el boletín hidrológico diario en este momento.');
+            await finishProcessing(false);
+        }
+    } else if (
+        body === '20' || cleanCmd.startsWith('20 ') ||
+        ((cleanCmd.includes('grijalva') || cleanCmd.includes('sureste')) && cleanCmd.includes('parcial'))
+    ) {
+        await notifyProcessing("Consultando corte parcial de lluvia Grijalva / Sureste por cuenca y estaciones...");
+        try {
+            const rep = await getGrijalvaRainfallReport({ cutoffHour: 6, mode: 'partial' });
+            await sendMsg(rep.mensajeTexto);
+            await finishProcessing(true);
+            return;
+        } catch (e) {
+            console.error('[CENTINELA] Error consultando corte parcial Grijalva opción 20:', e.message);
+            await sendMsg('⚠️ No fue posible consultar el corte parcial de lluvia de Grijalva en este momento.');
+            await finishProcessing(false);
+        }
+    } else if (
+        body === '19' || cleanCmd.startsWith('19 ') ||
+        ((cleanCmd.includes('grijalva') || cleanCmd.includes('sureste')) &&
+         (cleanCmd.includes('lluvia') || cleanCmd.includes('corte') || cleanCmd.includes('precipitacion') || cleanCmd.includes('precipitación')))
+    ) {
+        await notifyProcessing("Consultando corte de lluvia 24h Grijalva / Sureste por cuenca y estaciones...");
+        try {
+            const rep = await getGrijalvaRainfallReport({ cutoffHour: 6, mode: 'daily' });
+            await sendMsg(rep.mensajeTexto);
+            await finishProcessing(true);
+            return;
+        } catch (e) {
+            console.error('[CENTINELA] Error consultando corte 24h Grijalva opción 19:', e.message);
+            await sendMsg('⚠️ No fue posible consultar el corte de lluvia 24h de Grijalva en este momento.');
             await finishProcessing(false);
         }
     } else if (body === '16' || cleanCmd.startsWith('16 ') || cleanCmd.includes('lluvia cuenca') || cleanCmd.includes('lluvias cuenca') || cleanCmd.includes('corte lluvia')) {

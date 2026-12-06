@@ -178,7 +178,7 @@ def get_cfe_grijalva_rainfall_text(cutoff_hour=6, mode="daily"):
                 lines.append(f"   {icon} {nombre}: {mm:.1f} mm")
         lines.append("")
 
-    tip_cmd = "18" if is_partial else "19"
+    tip_cmd = "19" if is_partial else "20"
     tip_lbl = "corte 24h (6am a 6am)" if is_partial else "corte parcial (6am a hora actual)"
     lines.append(f"💡 Envía `{tip_cmd}` para ver el {tip_lbl} de Grijalva.")
     return "\n".join(lines).strip()
@@ -428,10 +428,10 @@ def get_menu_text():
         "15️⃣ 📋 Boletín Hidrológico Diario Integral (Balance Nacional)\n"
         "16️⃣ 🌧️ Corte de Lluvia por Cuenca (24h o parcial)\n"
         "17️⃣ 📡 Salud de la Red Hidrométrica (QA/QC)\n"
-        "18️⃣ 🌧️ Corte de Lluvia 24h Grijalva (6am a 6am)\n"
-        "19️⃣ 🌧️ Corte Parcial de Lluvia Grijalva (6am a hora actual)\n"
+        "19️⃣ 🌧️ Corte de Lluvia 24h Grijalva / Sureste (6am a 6am)\n"
+        "20️⃣ 🌧️ Corte Parcial de Lluvia Grijalva / Sureste (6am a hora actual)\n"
         "6️⃣ 🤖 Consultar con IA\n\n"
-        "💡 *Tip:* `18` y `19` muestran Grijalva (Sureste) desglosado por cuenca y estaciones. También `13 sureste`, `16 parcial`. En modo IA escribe 'volver'."
+        "💡 *Tip:* `19` y `20` muestran Grijalva (Sureste) desglosado por cuenca y estaciones. También `13 sureste`, `16 parcial`. En modo IA escribe 'volver'."
     )
 
 
@@ -667,15 +667,15 @@ def handle_incoming_whatsapp_message(payload):
             logging.error(f"[CENTINELA] Error obteniendo boletín opción 15: {e}")
             send_wa_text(from_jid, "⚠️ No fue posible generar el boletín hidrológico diario.")
 
-    elif text == "19" or text.lower().startswith("19 "):
+    elif text == "20" or text.lower().startswith("20 "):
         try:
             rep_text = get_cfe_grijalva_rainfall_text(cutoff_hour=6, mode="partial")
             send_wa_text(from_jid, rep_text)
         except Exception as e:
-            logging.error(f"[CENTINELA] Error obteniendo lluvia parcial Grijalva opción 19: {e}")
+            logging.error(f"[CENTINELA] Error obteniendo lluvia parcial Grijalva opción 20: {e}")
             send_wa_text(from_jid, "⚠️ No fue posible consultar el corte parcial de lluvia de Grijalva.")
 
-    elif text == "18" or text.lower().startswith("18 ") or (
+    elif text == "19" or text.lower().startswith("19 ") or (
         any(k in text.lower() for k in ["grijalva", "sureste"])
         and any(k in text.lower() for k in ["lluvia", "lluvias", "corte", "parcial", "precipitacion", "precipitación"])
     ):
@@ -684,7 +684,7 @@ def handle_incoming_whatsapp_message(payload):
             rep_text = get_cfe_grijalva_rainfall_text(cutoff_hour=6, mode=mode)
             send_wa_text(from_jid, rep_text)
         except Exception as e:
-            logging.error(f"[CENTINELA] Error obteniendo lluvia Grijalva opción 18: {e}")
+            logging.error(f"[CENTINELA] Error obteniendo lluvia Grijalva opción 19: {e}")
             send_wa_text(from_jid, "⚠️ No fue posible consultar el corte de lluvia de Grijalva (Sureste).")
 
     elif text == "16" or text.lower().startswith("16 ") or any(

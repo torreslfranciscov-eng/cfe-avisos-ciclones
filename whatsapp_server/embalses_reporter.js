@@ -184,6 +184,61 @@ async function getRainfallByBasinReport({ cutoffHour = 6, onlyWithRain = false }
   };
 }
 
+async function getGrijalvaRainfallReport({ cutoffHour = 6, mode = 'daily' } = {}) {
+  const data = await fetchMirrorJson('/api/v1/rainfall-cut/by-basin', {
+    cutoff_hour: cutoffHour,
+    mode,
+    crp: 'SURESTE',
+    include_stations: 'true'
+  });
+
+  const basins = data.data || [];
+  const isPartial = (data.mode || mode) === 'partial';
+  const title = isPartial
+    ? '🌧️ CORTE PARCIAL DE LLUVIA · GRIJALVA (SURESTE)'
+    : '🌧️ CORTE DE LLUVIA 24H · GRIJALVA (SURESTE)';
+
+  const lines = [
+    title,
+    `📅 Corte: ${data.cutoff_date_local || ''} (${String(cutoffHour).padStart(2, '0')}:00 h)`,
+    `🕒 Ventana: ${data.window_local || ''}`,
+    `🏞️ Cuencas con lluvia: ${data.basins_with_rain || 0} de ${data.basins_count || basins.length}`,
+    ''
+  ];
+
+  if (basins.length === 0) {
+    lines.push('⚠️ No se encontraron cuencas/estaciones de Grijalva (Sureste).');
+  } else {
+    for (const b of basins) {
+      lines.push(
+        `📍 *${b.cuenca}* — media ${Number(b.lamina_media_24h_mm).toFixed(1)} mm · máx ${Number(b.lamina_max_24h_mm).toFixed(1)} mm [${b.estaciones_con_lluvia}/${b.estaciones_con_datos} est.]`
+      );
+      const conDato = (b.estaciones || []).filter(st => (st.lecturas || 0) > 0);
+      if (conDato.length === 0) {
+        lines.push('   • Sin lecturas registradas en la ventana.');
+      } else {
+        for (const st of conDato) {
+          const nombre = st.estacion || st.id_asignado || 'Estación';
+          const mm = Number(st.acumulado_24h_mm || 0);
+          const icon = mm > 0 ? '🌧️' : '▫️';
+          lines.push(`   ${icon} ${nombre}: ${mm.toFixed(1)} mm`);
+        }
+      }
+      lines.push('');
+    }
+    const tipCmd = isPartial ? '19' : '20';
+    const tipLbl = isPartial ? 'corte 24h (6am a 6am)' : 'corte parcial (6am a hora actual)';
+    lines.push(`💡 Envía \`${tipCmd}\` para ver el ${tipLbl} de Grijalva.`);
+  }
+
+  return {
+    basinsCount: data.basins_count || 0,
+    basinsWithRain: data.basins_with_rain || 0,
+    data: basins,
+    mensajeTexto: lines.join('\n').trim()
+  };
+}
+
 /**
  * Combina el reporte de embalses cada 3h con un bloque compacto de alertas críticas/preventivas activas (EMBALSES/AVENIDAS).
  */
@@ -220,6 +275,7 @@ module.exports = {
   getNetworkHealthReport,
   getDailyBulletinReport,
   getRainfallByBasinReport,
+  getGrijalvaRainfallReport,
   buildScheduled3hMessage,
   detectCrpFromText,
   MIRROR_API_URL
