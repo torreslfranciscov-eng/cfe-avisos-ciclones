@@ -1100,7 +1100,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
         logging.info("[TEAMS] handle_incoming_teams_message omitido: Teams desactivado.")
         return {
             "type": "message",
-            "text": "⚪ Centinela en Microsoft Teams está desactivado. Usa WhatsApp o Telegram."
+            "text": "⚪ Centinela en Microsoft Teams está desactivado."
         }
     import re
     server_base_url = (server_base_url or "https://cfe-avisos-ciclones-u6vh.onrender.com").rstrip("/")
