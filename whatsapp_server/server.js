@@ -491,11 +491,11 @@ app.post('/sendCycloneNotice', async (req, res) => {
     }
 });
 
-async function fetchLocalChartPng(pathWithQuery, timeoutMs = 30000) {
+async function fetchLocalChartPng(pathWithQuery, timeoutMs = 30000, headers = {}) {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-        const res = await fetch(`http://127.0.0.1:${FLASK_PORT}${pathWithQuery}`, { signal: controller.signal });
+        const res = await fetch(`http://127.0.0.1:${FLASK_PORT}${pathWithQuery}`, { signal: controller.signal, headers });
         if (!res.ok) {
             const errTxt = await res.text().catch(() => '');
             return { ok: false, status: res.status, error: errTxt };
@@ -620,10 +620,11 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         await finishProcessing(!!buf);
     } else if (body === '2') {
         await notifyProcessing("Obteniendo captura de Power Monitoring...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, '6f3b2c91-91df-41b6-9a1e-c3f0d0c8e24a.png');
-        if (buf) await sendImg(buf, '📊 *Captura del Power Monitoring.*', 'power_monitoring.png');
-        else await sendMsg('⚠️ No se pudo obtener la captura de Power Monitoring.');
-        await finishProcessing(!!buf);
+        // La imagen la entrega en el momento la PC de la intranet (ver agent_bridge.py)
+        const r = await fetchLocalChartPng('/api/agent/power.png', 30000, { Authorization: `Bearer ${(process.env.AGENT_TOKEN || '').trim()}` });
+        if (r.ok) await sendImg(r.buffer, `📊 *Captura del Power Monitoring.*\n🕒 ${r.caption}`, 'power_monitoring.png');
+        else await sendMsg('⚠️ La PC de la intranet no respondió, así que no hay imagen actual de Power Monitoring. Intenta de nuevo en un momento.');
+        await finishProcessing(r.ok);
     } else if (body === '3') {
         await notifyProcessing("Obteniendo Gráfica de Potencia...");
         const buf = await downloadAzureBlob(AZURE_CONTAINER, 'b7e1f9c3-8a2d-4f5d-9c3a-7f1f6e7a2c01.png');

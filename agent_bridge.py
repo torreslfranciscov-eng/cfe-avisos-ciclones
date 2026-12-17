@@ -20,6 +20,7 @@ from flask import Blueprint, Response, jsonify, request
 
 POLL_SECONDS = 25        # cuánto retiene Render cada consulta de la PC
 WAIT_SECONDS = float(os.getenv("AGENT_WAIT_SECONDS", "7"))  # Teams corta cerca de los 10 s
+CHAT_WAIT_SECONDS = 20   # WhatsApp y Telegram no tienen el límite de Teams
 REUSE_SECONDS = 30       # solicitudes seguidas comparten la misma imagen
 MAX_BYTES = 15 * 1024 * 1024
 IMAGE_TTL_SECONDS = 24 * 3600        # vigencia del enlace
@@ -35,7 +36,7 @@ _poll_turn = 0   # solo la consulta más reciente de la PC puede tomar trabajos
 
 
 def request_image(key, wait_seconds=None):
-    """Pide una imagen a la PC. Devuelve {'path', 'modified'} o None si no respondió a tiempo."""
+    """Pide una imagen a la PC. Devuelve {'path', 'data', 'modified'} o None si no respondió a tiempo."""
     deadline = time.monotonic() + (WAIT_SECONDS if wait_seconds is None else wait_seconds)
     with _cond:
         now = time.monotonic()
@@ -56,6 +57,14 @@ def request_image(key, wait_seconds=None):
                 return None
             _cond.wait(remaining)
         return job["result"]
+
+
+def image_stamp(image):
+    """Hora de la imagen (centro de México) con aviso si lleva 10 min o más sin actualizarse."""
+    age_min = int((datetime.datetime.now(datetime.timezone.utc) - image["modified"]).total_seconds() // 60)
+    local_time = image["modified"].astimezone(datetime.timezone(datetime.timedelta(hours=-6)))
+    stamp = f"Imagen de las {local_time:%H:%M} del {local_time:%d/%m/%Y}"
+    return f"Sin actualizar desde hace {age_min} min. {stamp}" if age_min >= 10 else stamp
 
 
 def _store_image(data):
@@ -119,11 +128,20 @@ def agent_upload(job_id):
     except (KeyError, ValueError, OverflowError, OSError):
         return jsonify({"error": "Falta X-Image-Modified válido"}), 400
     with _cond:
-        job["result"] = {"path": _store_image(data), "modified": modified, "at": time.monotonic()}
+        job["result"] = {"path": _store_image(data), "data": data, "modified": modified, "at": time.monotonic()}
         job["done"] = True
         _latest[job["key"]] = job["result"]
         _cond.notify_all()
     return jsonify({"ok": True})
+
+
+@agent_bp.route("/api/agent/power.png", methods=["GET"])
+def power_image():
+    """Power Monitoring para el servidor de WhatsApp (Node), que corre junto a Flask."""
+    image = request_image("power", CHAT_WAIT_SECONDS)
+    if not image:
+        return jsonify({"error": "La PC de la intranet no respondió"}), 504
+    return Response(image["data"], mimetype="image/png", headers={"X-Chart-Caption": image_stamp(image)})
 
 
 @agent_bp.route("/media/temp/<image_id>.png", methods=["GET"])

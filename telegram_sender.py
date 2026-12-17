@@ -394,11 +394,12 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
 
     # 3. Power Monitoring
     elif cmd in ["2", "02", "/power", "power", "monitoring"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "6f3b2c91-91df-41b6-9a1e-c3f0d0c8e24a.png")
-        if img:
-            send_telegram_photo(chat_id, img, "📊 <b>Power Monitoring en Tiempo Real</b> — CFE SPH Grijalva")
+        from agent_bridge import request_image, image_stamp, CHAT_WAIT_SECONDS
+        image = request_image("power", CHAT_WAIT_SECONDS)
+        if image:
+            send_telegram_photo(chat_id, image["data"], f"📊 <b>Power Monitoring en Tiempo Real</b> — CFE SPH Grijalva\n🕒 {image_stamp(image)}")
         else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener la captura de Power Monitoring.")
+            send_telegram_text(chat_id, "⚠️ La PC de la intranet no respondió, así que no hay imagen actual de Power Monitoring. Intenta de nuevo en un momento.")
 
     # 4. Gráfica de Potencia
     elif cmd in ["3", "03", "/potencia", "potencia"]:

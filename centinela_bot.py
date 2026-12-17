@@ -558,11 +558,12 @@ def handle_incoming_whatsapp_message(payload):
             send_wa_text(from_jid, "⚠️ No se pudo obtener el Reporte de Unidades en este momento.")
 
     elif text == "2":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "6f3b2c91-91df-41b6-9a1e-c3f0d0c8e24a.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *Captura del Power Monitoring.*", "power_monitoring.png")
+        from agent_bridge import request_image, image_stamp, CHAT_WAIT_SECONDS
+        image = request_image("power", CHAT_WAIT_SECONDS)
+        if image:
+            send_wa_image_base64(from_jid, image["data"], f"📊 *Captura del Power Monitoring.*\n🕒 {image_stamp(image)}", "power_monitoring.png")
         else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener la captura de Power Monitoring.")
+            send_wa_text(from_jid, "⚠️ La PC de la intranet no respondió, así que no hay imagen actual de Power Monitoring. Intenta de nuevo en un momento.")
 
     elif text == "3":
         img = get_azure_blob_bytes(AZURE_CONTAINER, "b7e1f9c3-8a2d-4f5d-9c3a-7f1f6e7a2c01.png")
@@ -1253,7 +1254,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
     # 3. Power Monitoring (Opción 2)
     if is_power:
         # La imagen la entrega en el momento la PC de la intranet (ver agent_bridge.py)
-        from agent_bridge import request_image
+        from agent_bridge import request_image, image_stamp
         image = request_image("power")
         if not image:
             return _wrap_teams_card([
@@ -1267,11 +1268,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
             ], [_menu_action()])
         # Render define RENDER_EXTERNAL_URL con https, que Teams exige para mostrar imágenes
         img_url = os.getenv("RENDER_EXTERNAL_URL", server_base_url).rstrip("/") + image["path"]
-        age_min = int((datetime.datetime.now(datetime.timezone.utc) - image["modified"]).total_seconds() // 60)
-        local_time = image["modified"].astimezone(datetime.timezone(datetime.timedelta(hours=-6)))
-        stamp = f"🕒 Imagen de las {local_time:%H:%M} del {local_time:%d/%m/%Y}"
-        if age_min >= 10:
-            stamp = f"⚠️ Imagen sin actualizar desde hace {age_min} min. {stamp}"
+        stamp = f"🕒 {image_stamp(image)}"
         body = [
             _build_teams_header("📊 Power Monitoring en Tiempo Real", "Monitoreo Eléctrico CFE SPH"),
             {
