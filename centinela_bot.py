@@ -1265,7 +1265,8 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
                 },
                 _build_teams_footer()
             ], [_menu_action()])
-        img_url = image["url"]
+        # Render define RENDER_EXTERNAL_URL con https, que Teams exige para mostrar imágenes
+        img_url = os.getenv("RENDER_EXTERNAL_URL", server_base_url).rstrip("/") + image["path"]
         age_min = int((datetime.datetime.now(datetime.timezone.utc) - image["modified"]).total_seconds() // 60)
         local_time = image["modified"].astimezone(datetime.timezone(datetime.timedelta(hours=-6)))
         stamp = f"🕒 Imagen de las {local_time:%H:%M} del {local_time:%d/%m/%Y}"
