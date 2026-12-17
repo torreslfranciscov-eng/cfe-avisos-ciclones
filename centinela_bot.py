@@ -16,6 +16,7 @@ import requests
 import urllib.parse
 
 from smn_scraper import get_active_cyclones, fetch_cyclone_data
+from teams_sender import TEAMS_ONLY_POWER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
@@ -1087,11 +1088,6 @@ def _handle_submit_captura(action_data, user_name, server_base_url="https://cfe-
         _menu_action()
     ]
     return _wrap_teams_card(body, actions, summary=f"🟢 Recibo de Guardia Registrado — {central} ({fecha_hora})")
-
-
-# En Teams solo está disponible la opción 2 (Power Monitoring); cualquier otro mensaje
-# muestra el menú. Cambiar a False para volver a habilitar todas las opciones.
-TEAMS_ONLY_POWER = True
 
 
 def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-ciclones-u6vh.onrender.com"):

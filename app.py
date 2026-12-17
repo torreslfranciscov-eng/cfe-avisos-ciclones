@@ -1004,7 +1004,12 @@ def trigger_teams_captura():
             "success": False,
             "message": "Microsoft Teams desactivado (TEAMS_ENABLED!=true)."
         })
-    from teams_sender import send_captura_form_teams
+    from teams_sender import send_captura_form_teams, TEAMS_ONLY_POWER
+    if TEAMS_ONLY_POWER:
+        return jsonify({
+            "success": False,
+            "message": "Formulario no enviado: en Teams solo está activa la opción 2."
+        })
     success = send_captura_form_teams()
     return jsonify({
         "success": success,

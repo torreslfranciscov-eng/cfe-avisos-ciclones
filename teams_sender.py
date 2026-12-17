@@ -12,6 +12,11 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 
 DEFAULT_TEAMS_WEBHOOK = ""
 
+# Teams solo atiende la opción 2 (Power Monitoring) cuando un usuario la pide: cualquier
+# otro mensaje muestra el menú y no se envía nada automático (ciclones, formulario de guardia).
+# Cambiar a False para volver a habilitar todo.
+TEAMS_ONLY_POWER = True
+
 
 def is_teams_enabled():
     """Devuelve True solo si TEAMS_ENABLED está explícitamente activo ('true'/'1'/'yes'/'on')."""
@@ -26,6 +31,9 @@ def send_cyclone_teams(cyclone_data, docx_path=None):
     """
     if not is_teams_enabled():
         logging.info("[TEAMS] Notificaciones a Microsoft Teams desactivadas (TEAMS_ENABLED!=true). Se omite el envío.")
+        return False
+    if TEAMS_ONLY_POWER:
+        logging.info("[TEAMS] Solo la opción 2 está activa. Se omite el aviso de ciclón.")
         return False
 
     webhook_url = os.getenv("TEAMS_WEBHOOK_URL", DEFAULT_TEAMS_WEBHOOK).strip()
@@ -291,6 +299,9 @@ def send_captura_form_teams():
     """Envía la tarjeta con el formulario de Captura Diaria de Guardia al canal de Teams."""
     if not is_teams_enabled():
         logging.info("[TEAMS] Notificaciones a Microsoft Teams desactivadas (TEAMS_ENABLED!=true). Se omite formulario.")
+        return False
+    if TEAMS_ONLY_POWER:
+        logging.info("[TEAMS] Solo la opción 2 está activa. Se omite el formulario de guardia.")
         return False
 
     webhook_url = os.getenv("TEAMS_WEBHOOK_URL", DEFAULT_TEAMS_WEBHOOK).strip()
