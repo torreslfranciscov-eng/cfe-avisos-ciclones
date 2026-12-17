@@ -1089,6 +1089,11 @@ def _handle_submit_captura(action_data, user_name, server_base_url="https://cfe-
     return _wrap_teams_card(body, actions, summary=f"🟢 Recibo de Guardia Registrado — {central} ({fecha_hora})")
 
 
+# En Teams solo está disponible la opción 2 (Power Monitoring); cualquier otro mensaje
+# muestra el menú. Cambiar a False para volver a habilitar todas las opciones.
+TEAMS_ONLY_POWER = True
+
+
 def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-ciclones-u6vh.onrender.com"):
     """
     Controlador para procesar mensajes y comandos dirigidos a Centinela desde Microsoft Teams
@@ -1125,6 +1130,11 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
     clean_text = re.sub(r"^@?(centinelasph|centinela|bot)\b[\s,:]*", "", clean_text, flags=re.IGNORECASE).strip()
     user_name = payload.get("from", {}).get("name", "Ingeniero(a)")
     cmd = clean_text.lower()
+
+    is_power = bool(re.match(r"^0?2(\D|$)", cmd)) or any(k in cmd for k in ["power", "monitoring", "opcion 2", "opción 2"])
+    if TEAMS_ONLY_POWER and not is_power:
+        clean_text = cmd = "menu"
+        action_data = {}
 
     # 0. Formulario o comando directo de captura de guardia
     if "submit_captura" in cmd or (isinstance(action_data, dict) and (action_data.get("command") == "submit_captura" or action_data.get("central"))):
@@ -1176,6 +1186,28 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
 
     # 1. Menú principal
     if not clean_text or cmd in ["menu", "menú", "hola", "help", "ayuda", "inicio", "0", "opciones", "start"]:
+        menu_facts = [
+            {"title": "1️⃣ [ 1 ]", "value": "Reporte de Unidades Generadoras"},
+            {"title": "2️⃣ [ 2 ]", "value": "Power Monitoring en Tiempo Real"},
+            {"title": "3️⃣ [ 3 ]", "value": "Gráfica de Potencia Total (MW)"},
+            {"title": "4️⃣ [ 4 ]", "value": "Estado de Presas y Embalses"},
+            {"title": "5️⃣ [ 5 ]", "value": "Gráfica de Cuenca del Grijalva"},
+            {"title": "6️⃣ [ 6 ]", "value": "Consultar a la Inteligencia Artificial"},
+            {"title": "7️⃣ [ 7 ]", "value": "Disponibilidad de Generación"},
+            {"title": "8️⃣ [ 8 ]", "value": "Avisos de Ciclones Tropicales SMN"},
+            {"title": "9️⃣ [ 9 ]", "value": "Captura Diaria de Guardia (Embalses/MW)"},
+            {"title": "🔟 [ 11 ]", "value": "Lluvias Acumuladas 24 Horas"},
+            {"title": "🌧️ [ 12 ]", "value": "Lluvias Parciales del Día"},
+            {"title": "🌊 [ 13 ]", "value": "Embalses en Vivo (Cotas, Δ 3h, NAMO y Mm³)"},
+            {"title": "🚨 [ 14 ]", "value": "Alertas Hidráulicas, Avenidas y QA/QC"},
+            {"title": "📋 [ 15 ]", "value": "Boletín Hidrológico Diario Integral"},
+            {"title": "🌧️ [ 16 ]", "value": "Corte de Lluvia 24h por Cuenca (GOES)"},
+            {"title": "📡 [ 17 ]", "value": "Salud de la Red Hidrométrica (QA/QC)"}
+        ]
+        menu_example = "💡 *Ejemplo:* Escribe `@Centinela 1` para Unidades, `@Centinela 4` para Embalses o `@Centinela 9` para Captura de Guardia."
+        if TEAMS_ONLY_POWER:
+            menu_facts = [{"title": "2️⃣ [ 2 ]", "value": "Power Monitoring en Tiempo Real"}]
+            menu_example = "💡 *Ejemplo:* Escribe `@Centinela 2` para ver Power Monitoring."
         body = [
             _build_teams_header("🤖 Centinela SPH Grijalva — Menú de Consultas"),
             {
@@ -1186,24 +1218,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
             },
             {
                 "type": "FactSet",
-                "facts": [
-                    {"title": "1️⃣ [ 1 ]", "value": "Reporte de Unidades Generadoras"},
-                    {"title": "2️⃣ [ 2 ]", "value": "Power Monitoring en Tiempo Real"},
-                    {"title": "3️⃣ [ 3 ]", "value": "Gráfica de Potencia Total (MW)"},
-                    {"title": "4️⃣ [ 4 ]", "value": "Estado de Presas y Embalses"},
-                    {"title": "5️⃣ [ 5 ]", "value": "Gráfica de Cuenca del Grijalva"},
-                    {"title": "6️⃣ [ 6 ]", "value": "Consultar a la Inteligencia Artificial"},
-                    {"title": "7️⃣ [ 7 ]", "value": "Disponibilidad de Generación"},
-                    {"title": "8️⃣ [ 8 ]", "value": "Avisos de Ciclones Tropicales SMN"},
-                    {"title": "9️⃣ [ 9 ]", "value": "Captura Diaria de Guardia (Embalses/MW)"},
-                    {"title": "🔟 [ 11 ]", "value": "Lluvias Acumuladas 24 Horas"},
-                    {"title": "🌧️ [ 12 ]", "value": "Lluvias Parciales del Día"},
-                    {"title": "🌊 [ 13 ]", "value": "Embalses en Vivo (Cotas, Δ 3h, NAMO y Mm³)"},
-                    {"title": "🚨 [ 14 ]", "value": "Alertas Hidráulicas, Avenidas y QA/QC"},
-                    {"title": "📋 [ 15 ]", "value": "Boletín Hidrológico Diario Integral"},
-                    {"title": "🌧️ [ 16 ]", "value": "Corte de Lluvia 24h por Cuenca (GOES)"},
-                    {"title": "📡 [ 17 ]", "value": "Salud de la Red Hidrométrica (QA/QC)"}
-                ]
+                "facts": menu_facts
             },
             {
                 "type": "Container",
@@ -1211,7 +1226,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
                 "items": [
                     {
                         "type": "TextBlock",
-                        "text": "💡 *Ejemplo:* Escribe `@Centinela 1` para Unidades, `@Centinela 4` para Embalses o `@Centinela 9` para Captura de Guardia.",
+                        "text": menu_example,
                         "wrap": True,
                         "size": "Small"
                     }
@@ -1240,9 +1255,26 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
         return _wrap_teams_card(body, actions)
 
     # 3. Power Monitoring (Opción 2)
-    if cmd in ["2", "02"] or any(k in cmd for k in ["power", "monitoring", "powermonitoring", "power monitoring", "opcion 2", "opción 2"]) or re.match(r"^2(\D|$)", cmd):
-        blob_name = "6f3b2c91-91df-41b6-9a1e-c3f0d0c8e24a.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
+    if is_power:
+        # La imagen la entrega en el momento la PC de la intranet (ver agent_bridge.py)
+        from agent_bridge import request_image
+        image = request_image("power")
+        if not image:
+            return _wrap_teams_card([
+                _build_teams_header("📊 Power Monitoring en Tiempo Real", "Monitoreo Eléctrico CFE SPH"),
+                {
+                    "type": "TextBlock",
+                    "text": "⚠️ La PC de la intranet no respondió a tiempo, así que no hay imagen actual. Intenta de nuevo en un momento.",
+                    "wrap": True
+                },
+                _build_teams_footer()
+            ], [_menu_action()])
+        img_url = image["url"]
+        age_min = int((datetime.datetime.now(datetime.timezone.utc) - image["modified"]).total_seconds() // 60)
+        local_time = image["modified"].astimezone(datetime.timezone(datetime.timedelta(hours=-6)))
+        stamp = f"🕒 Imagen de las {local_time:%H:%M} del {local_time:%d/%m/%Y}"
+        if age_min >= 10:
+            stamp = f"⚠️ Imagen sin actualizar desde hace {age_min} min. {stamp}"
         body = [
             _build_teams_header("📊 Power Monitoring en Tiempo Real", "Monitoreo Eléctrico CFE SPH"),
             {
@@ -1252,6 +1284,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
                 "size": "Auto",
                 "selectAction": {"type": "Action.OpenUrl", "url": img_url}
             },
+            {"type": "TextBlock", "text": stamp, "wrap": True, "size": "Small"},
             _build_teams_footer()
         ]
         actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]

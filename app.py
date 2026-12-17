@@ -24,6 +24,7 @@ from telegram_sender import send_cyclone_telegram, handle_incoming_telegram_upda
 from whatsapp_sender import send_cyclone_whatsapp
 from teams_sender import send_cyclone_teams, is_teams_enabled
 from centinela_bot import handle_incoming_whatsapp_message, handle_incoming_teams_message, get_azure_blob_bytes
+from agent_bridge import agent_bp
 from chart_generator import (
     render_embalses_dashboard,
     render_rainfall_basins_chart,
@@ -43,6 +44,7 @@ from seismic_monitor import (
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
 app = Flask(__name__)
+app.register_blueprint(agent_bp)
 
 
 @app.after_request
