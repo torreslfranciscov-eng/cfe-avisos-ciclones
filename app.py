@@ -234,7 +234,8 @@ def index():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>CFE - Sistema de Avisos de Ciclón Tropical & Centinela</title>
+        <title>CFE - Sistema de Avisos de Ciclón Tropical & Guardian</title>
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIiB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBGMkE0RCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3MUIzMyIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJkcm9wIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN0REM0ZDIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEVBNUU5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIHJ4PSI0NCIgZmlsbD0idXJsKCNiZykiLz48cGF0aCBkPSJNOTYgMzAgTDE0OCA0OSBWOTcgQzE0OCAxMjkgMTI1IDE1MCA5NiAxNjIgQzY3IDE1MCA0NCAxMjkgNDQgOTcgVjQ5IFoiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRUFGM0ZGIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNOTYgNjggQzk2IDY4IDczIDk1IDczIDExMCBhMjMgMjMgMCAwIDAgNDYgMCBDMTE5IDk1IDk2IDY4IDk2IDY4IFoiIGZpbGw9InVybCgjZHJvcCkiLz48L3N2Zz4=">
         <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
         <style>
             body { background: #f4f6f9; font-family: 'Segoe UI', sans-serif; }
@@ -246,7 +247,7 @@ def index():
     <body class="p-4">
         <div class="container">
             <div class="hero-card shadow">
-                <h2>🌀 CFE Hidrometeorología &mdash; Avisos de Ciclón & Centinela Bot</h2>
+                <h2>🌀 CFE Hidrometeorología &mdash; Avisos de Ciclón & Guardian Bot</h2>
                 <p class="lead mb-0">Monitoreo 24/7, Word (.docx) y notificaciones automáticas por <strong>Correo</strong>, <strong>Telegram</strong> y <strong>WhatsApp</strong></p>
             </div>
 
@@ -290,7 +291,7 @@ def index():
                 <div class="col-md-3">
                     <div class="card shadow-sm h-100">
                         <div class="card-body">
-                            <h5 class="card-title">💬 WhatsApp & Centinela</h5>
+                            <h5 class="card-title">💬 WhatsApp & Guardian</h5>
                             {% if whatsapp_configured %}
                             <span class="badge bg-success">🟢 Activo</span>
                             <p class="text-muted small mt-1 mb-0">Destino: {{ os.getenv('WHATSAPP_TO') }}</p>
@@ -436,7 +437,8 @@ def teams_dashboard():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Centinela Dashboard — SPH Grijalva</title>
+        <title>Guardian Dashboard — SPH Grijalva</title>
+        <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIiB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBGMkE0RCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3MUIzMyIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJkcm9wIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN0REM0ZDIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEVBNUU5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIHJ4PSI0NCIgZmlsbD0idXJsKCNiZykiLz48cGF0aCBkPSJNOTYgMzAgTDE0OCA0OSBWOTcgQzE0OCAxMjkgMTI1IDE1MCA5NiAxNjIgQzY3IDE1MCA0NCAxMjkgNDQgOTcgVjQ5IFoiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRUFGM0ZGIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNOTYgNjggQzk2IDY4IDczIDk1IDczIDExMCBhMjMgMjMgMCAwIDAgNDYgMCBDMTE5IDk1IDk2IDY4IDk2IDY4IFoiIGZpbGw9InVybCgjZHJvcCkiLz48L3N2Zz4=">
         <script src="https://res.cdn.office.net/teams-js/2.22.0/js/MicrosoftTeams.min.js"></script>
         <script>
             document.addEventListener('DOMContentLoaded', function() {
@@ -628,9 +630,9 @@ def teams_dashboard():
             <!-- Header -->
             <div class="header">
                 <div class="header-left">
-                    <div class="header-logo">⚡</div>
+                    <div class="header-logo"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIiB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBGMkE0RCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3MUIzMyIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJkcm9wIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN0REM0ZDIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEVBNUU5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIHJ4PSI0NCIgZmlsbD0idXJsKCNiZykiLz48cGF0aCBkPSJNOTYgMzAgTDE0OCA0OSBWOTcgQzE0OCAxMjkgMTI1IDE1MCA5NiAxNjIgQzY3IDE1MCA0NCAxMjkgNDQgOTcgVjQ5IFoiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRUFGM0ZGIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNOTYgNjggQzk2IDY4IDczIDk1IDczIDExMCBhMjMgMjMgMCAwIDAgNDYgMCBDMTE5IDk1IDk2IDY4IDk2IDY4IFoiIGZpbGw9InVybCgjZHJvcCkiLz48L3N2Zz4=" alt="Guardian" style="width:46px;height:46px;display:block;border-radius:11px"></div>
                     <div>
-                        <h1>Centinela SPH Grijalva</h1>
+                        <h1>Guardian SPH Grijalva</h1>
                         <span class="sub">Subgerencia de Producción Hidroeléctrica • CFE Generación</span>
                     </div>
                 </div>
@@ -927,7 +929,7 @@ def teams_centinela_webhook():
         logging.info("[TEAMS] Webhook de Centinela ignorado: Microsoft Teams desactivado.")
         return jsonify({
             "type": "message",
-            "text": "⚪ Centinela en Microsoft Teams está desactivado. Usa WhatsApp o Telegram."
+            "text": "⚪ Guardian en Microsoft Teams está desactivado. Usa WhatsApp o Telegram."
         }), 200
     # Verificación de seguridad informativa con el Token HMAC de Teams
     teams_tokens_raw = os.getenv("TEAMS_OUTGOING_TOKEN", "").strip()
@@ -962,7 +964,7 @@ def teams_centinela_webhook():
         logging.error(f"[TEAMS] Excepción al procesar comando: {e}", exc_info=True)
         response_card = {
             "type": "message",
-            "text": "⚠️ Centinela encontró un error al procesar tu solicitud. Intenta de nuevo o escribe 'menu'."
+            "text": "⚠️ Guardian encontró un error al procesar tu solicitud. Intenta de nuevo o escribe 'menu'."
         }
     return jsonify(response_card), 200
 

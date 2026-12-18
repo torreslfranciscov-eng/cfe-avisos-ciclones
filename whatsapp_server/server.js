@@ -64,7 +64,7 @@ const recentSentTexts = new Set();
 
 function getMenuText() {
     return (
-        "✅ *Hola, soy el Centinela, tu asistente desarrollado por SPH Grijalva.*\n" +
+        "✅ *Hola, soy Guardian, tu asistente desarrollado por SPH Grijalva.*\n" +
         "Estoy aquí para brindarte la siguiente información:\n\n" +
         "Por favor, selecciona una opción enviando el número correspondiente:\n\n" +
         "1️⃣ Reporte de Unidades\n" +
@@ -140,6 +140,7 @@ app.get('/qr', (req, res) => {
             <head>
                 <meta charset="UTF-8">
                 <title>WhatsApp CFE Conectado</title>
+                <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIiB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBGMkE0RCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3MUIzMyIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJkcm9wIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN0REM0ZDIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEVBNUU5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIHJ4PSI0NCIgZmlsbD0idXJsKCNiZykiLz48cGF0aCBkPSJNOTYgMzAgTDE0OCA0OSBWOTcgQzE0OCAxMjkgMTI1IDE1MCA5NiAxNjIgQzY3IDE1MCA0NCAxMjkgNDQgOTcgVjQ5IFoiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRUFGM0ZGIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNOTYgNjggQzk2IDY4IDczIDk1IDczIDExMCBhMjMgMjMgMCAwIDAgNDYgMCBDMTE5IDk1IDk2IDY4IDk2IDY4IFoiIGZpbGw9InVybCgjZHJvcCkiLz48L3N2Zz4=">
                 <style>
                     body { font-family: 'Segoe UI', sans-serif; text-align: center; padding: 50px; background: #eef7f4; }
                     .card { background: white; border-radius: 12px; padding: 40px; display: inline-block; box-shadow: 0 4px 12px rgba(0,0,0,0.08); max-width: 480px; }
@@ -150,7 +151,7 @@ app.get('/qr', (req, res) => {
             <body>
                 <div class="card">
                     <h1 style="color: #1E5B4F; margin-top: 0;">✅ WhatsApp Conectado</h1>
-                    <p style="color: #444;">El asistente <strong>Centinela SPH Grijalva</strong> está vinculado y listo para responder consultas y enviar avisos de ciclón.</p>
+                    <p style="color: #444;">El asistente <strong>Guardian SPH Grijalva</strong> está vinculado y listo para responder consultas y enviar avisos de ciclón.</p>
                     <a href="/logout" class="btn btn-danger">🔴 Cerrar sesión / Vincular otro número</a>
                 </div>
             </body>
@@ -163,7 +164,8 @@ app.get('/qr', (req, res) => {
         <html lang="es">
         <head>
             <meta charset="UTF-8">
-            <title>Vincular WhatsApp CFE Centinela</title>
+            <title>Vincular WhatsApp CFE Guardian</title>
+                <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxOTIgMTkyIiB3aWR0aD0iMTkyIiBoZWlnaHQ9IjE5MiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJiZyIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzBGMkE0RCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzA3MUIzMyIvPjwvbGluZWFyR3JhZGllbnQ+PGxpbmVhckdyYWRpZW50IGlkPSJkcm9wIiB4MT0iMCIgeTE9IjAiIHgyPSIwIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjN0REM0ZDIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMEVBNUU5Ii8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHJlY3Qgd2lkdGg9IjE5MiIgaGVpZ2h0PSIxOTIiIHJ4PSI0NCIgZmlsbD0idXJsKCNiZykiLz48cGF0aCBkPSJNOTYgMzAgTDE0OCA0OSBWOTcgQzE0OCAxMjkgMTI1IDE1MCA5NiAxNjIgQzY3IDE1MCA0NCAxMjkgNDQgOTcgVjQ5IFoiCiAgICAgICAgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjRUFGM0ZGIiBzdHJva2Utd2lkdGg9IjciIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz48cGF0aCBkPSJNOTYgNjggQzk2IDY4IDczIDk1IDczIDExMCBhMjMgMjMgMCAwIDAgNDYgMCBDMTE5IDk1IDk2IDY4IDk2IDY4IFoiIGZpbGw9InVybCgjZHJvcCkiLz48L3N2Zz4=">
             <style>
                 body { font-family: 'Segoe UI', sans-serif; text-align: center; padding: 40px; background: #f0f2f5; margin: 0; }
                 .card { background: white; border-radius: 16px; padding: 35px; display: inline-block; box-shadow: 0 8px 24px rgba(0,0,0,0.08); max-width: 420px; width: 90%; }
@@ -179,7 +181,7 @@ app.get('/qr', (req, res) => {
         </head>
         <body>
             <div class="card">
-                <h2 class="title">📲 Vincular WhatsApp Centinela</h2>
+                <h2 class="title">📲 Vincular WhatsApp Guardian</h2>
                 <div class="instructions">
                     <ol>
                         <li>Abre WhatsApp en tu teléfono</li>
@@ -484,7 +486,7 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
     if (!fromJid || !text) return;
     const rawBody = text.trim();
     // Limpiar prefijos de grupo (#, !, "centinela ") para que funcionen comandos en grupo y privado
-    const body = rawBody.replace(/^(?:[#!]+\s*|centinela\b[\s,:]*)/i, '').trim() || rawBody;
+    const body = rawBody.replace(/^(?:[#!]+\s*|(?:centinela|guardian)\b[\s,:]*)/i, '').trim() || rawBody;
     const cleanCmd = body.toLowerCase();
 
     // Anti-duplicados (10 segundos)
@@ -554,7 +556,7 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         await notifyProcessing("Consultando telemetría CFE y analizando con Gemini IA...");
         try {
             const ans = await askCentinelaAI(fromJid, body);
-            await sendMsg(`🤖 *Centinela IA · Red CFE:*\n\n${ans}\n\n💡 _Escribe otra pregunta o 'volver' para regresar al menú._`);
+            await sendMsg(`🤖 *Guardian IA · Red CFE:*\n\n${ans}\n\n💡 _Escribe otra pregunta o 'volver' para regresar al menú._`);
             await finishProcessing(true);
         } catch (e) {
             console.error('[CENTINELA-AI] Error:', e.message);
@@ -847,13 +849,13 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
             const directQ = body.replace(/^(?:6|ia)\s+/i, '').trim();
             await notifyProcessing("Consultando telemetría CFE y analizando con Gemini IA...");
             const ans = await askCentinelaAI(fromJid, directQ);
-            await sendMsg(`🤖 *Centinela IA · Red CFE:*\n\n${ans}`);
+            await sendMsg(`🤖 *Guardian IA · Red CFE:*\n\n${ans}`);
             await finishProcessing(true);
             return;
         }
         usuariosEnModoIA.add(fromJid);
         await sendMsg(
-            "🤖 *¡Hola! Ahora estás hablando con Centinela IA (Gemini) conectado en vivo a la red CFE.*\n\n" +
+            "🤖 *¡Hola! Ahora estás hablando con Guardian IA (Gemini) conectado en vivo a la red CFE.*\n\n" +
             "Puedo responder con datos reales del momento sobre:\n" +
             "• 🌊 Niveles, Δ 3h, NAMO, volúmenes (Mm³) y % de llenado de las 27 presas\n" +
             "• 🚨 Alertas activas, cascadas hidráulicas y ETA al NAMO\n" +
@@ -870,7 +872,7 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         }
 
         // 2. Solo enviar el menú si es una petición explícita de menú o saludo formal exacto en chat privado
-        const isExplicitMenuCommand = ['menu', 'menú', 'ayuda', 'help', 'inicio', 'centinela', 'hola', '0'].includes(cleanCmd) 
+        const isExplicitMenuCommand = ['menu', 'menú', 'ayuda', 'help', 'inicio', 'centinela', 'guardian', 'hola', '0'].includes(cleanCmd) 
                                    || cleanCmd.startsWith('#') 
                                    || cleanCmd.startsWith('!');
 
@@ -1803,7 +1805,7 @@ async function startBaileys() {
                     continue;
                 }
 
-                if (isGroup && !trimmed.startsWith('#') && !trimmed.startsWith('!') && !trimmed.toLowerCase().startsWith('centinela')) {
+                if (isGroup && !trimmed.startsWith('#') && !trimmed.startsWith('!') && !/^(centinela|guardian)/i.test(trimmed)) {
                     continue;
                 }
 
@@ -1892,6 +1894,6 @@ process.on('SIGTERM', () => handleShutdown('SIGTERM'));
 process.on('SIGINT', () => handleShutdown('SIGINT'));
 
 app.listen(PORT, () => {
-    console.log(`🚀 Servidor WhatsApp CFE & Centinela Bot escuchando en http://localhost:${PORT}`);
+    console.log(`🚀 Servidor WhatsApp CFE & Guardian Bot escuchando en http://localhost:${PORT}`);
     startBaileys();
 });

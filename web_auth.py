@@ -19,7 +19,7 @@ import time
 
 from flask import Response, request
 
-REALM = 'Centinela SPH Grijalva'
+REALM = 'Guardian SPH Grijalva'
 EXENTAS = frozenset({
     "/health",
     "/api/teams/webhook",

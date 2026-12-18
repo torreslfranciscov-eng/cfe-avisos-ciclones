@@ -293,7 +293,7 @@ def answer_telegram_callback_query(callback_query_id, text=None, show_alert=Fals
 
 def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos-ciclones-u6vh.onrender.com"):
     """
-    Procesa mensajes entrantes del bot de Telegram para Centinela SPH Grijalva (@wgrijalva_bot).
+    Procesa mensajes entrantes del bot de Telegram para Guardian SPH Grijalva (@wgrijalva_bot).
     Mantiene aislamiento absoluto: si recibe botones o comandos de Bitso, los redirige a @mibitso_bot.
     """
     from centinela_bot import (
@@ -314,13 +314,13 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
         if any(k in cb_data for k in ["cmd_", "balance", "pos", "trade", "buy", "sell", "bitso", "chart", "stop", "resume", "stars"]):
             answer_telegram_callback_query(
                 cb_id,
-                text="⚠️ @wgrijalva_bot es exclusivo de Centinela CFE. Para Bitso usa @mibitso_bot",
+                text="⚠️ @wgrijalva_bot es exclusivo de Guardian CFE. Para Bitso usa @mibitso_bot",
                 show_alert=True
             )
             if chat_id:
                 send_telegram_text(
                     chat_id,
-                    "⚠️ <b>Bot Exclusivo Centinela SPH Grijalva</b> (@wgrijalva_bot)\n\n"
+                    "⚠️ <b>Bot Exclusivo Guardian SPH Grijalva</b> (@wgrijalva_bot)\n\n"
                     "Este botón pertenece al sistema de trading autónomo de Bitso.\n\n"
                     "Para operar y consultar balances/posiciones en tiempo real, interactúa directamente con: 👉 <b>@mibitso_bot</b>."
                 )
@@ -351,7 +351,7 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
         send_telegram_text(
             chat_id,
             "ℹ️ <b>Separación de Bots Activa</b>\n\n"
-            "Este chat (<b>@wgrijalva_bot</b>) está reservado <u>únicamente</u> para el <b>Centinela del Sistema Hidroeléctrico del Grijalva</b> (Presas, Unidades Generadoras, Lluvias y Ciclones CFE).\n\n"
+            "Este chat (<b>@wgrijalva_bot</b>) está reservado <u>únicamente</u> para <b>Guardian del Sistema Hidroeléctrico del Grijalva</b> (Presas, Unidades Generadoras, Lluvias y Ciclones CFE).\n\n"
             "📈 Tu bot de Bitso con balance, compras/ventas y terminal autónoma está en:\n"
             "👉 <b>@mibitso_bot</b>\n\n"
             "<i>(Abre @mibitso_bot y escribe /start para ver tu panel de trading).</i>"
@@ -359,7 +359,7 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
         return
 
     menu_text = (
-        f"🤖 <b>Centinela SPH Grijalva — Menú de Consultas</b>\n\n"
+        f"🤖 <b>Guardian SPH Grijalva — Menú de Consultas</b>\n\n"
         f"Hola <b>{user_name}</b>, estoy a tu disposición con la información técnica del Sistema Hidroeléctrico del Río Grijalva:\n\n"
         f"1️⃣ <b>1</b> - Reporte de Unidades Generadoras\n"
         f"2️⃣ <b>2</b> - Power Monitoring en tiempo real\n"
@@ -530,4 +530,4 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
 
         send_telegram_text(chat_id, "🤖 <i>Analizando tu consulta técnica con IA...</i>")
         ai_reply = ask_gemini(question)
-        send_telegram_text(chat_id, f"🤖 <b>Análisis Técnico Centinela:</b>\n\n{ai_reply}")
+        send_telegram_text(chat_id, f"🤖 <b>Análisis Técnico Guardian:</b>\n\n{ai_reply}")

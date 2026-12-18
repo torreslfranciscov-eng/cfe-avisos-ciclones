@@ -315,7 +315,7 @@ def send_wa_image_base64(to_jid, image_bytes, caption, filename="imagen.png"):
 
 def get_menu_text():
     return (
-        "✅ *Hola, soy el Centinela, tu asistente desarrollado por SPH Grijalva.*\n"
+        "✅ *Hola, soy Guardian, tu asistente desarrollado por SPH Grijalva.*\n"
         "Estoy aquí para brindarte la siguiente información:\n\n"
         "Por favor, selecciona una opción enviando el número correspondiente:\n\n"
         "1️⃣ Reporte de Unidades\n"
@@ -380,11 +380,11 @@ def ask_gemini(question):
 
     live_ctx = _get_live_cfe_ai_context()
     system_prompt = (
-        "Eres Centinela IA, experto en Ingeniería Hidráulica, Hidrometría y Operación Hidroeléctrica de CFE. "
+        "Eres Guardian IA, experto en Ingeniería Hidráulica, Hidrometría y Operación Hidroeléctrica de CFE. "
         "Usa SIEMPRE la telemetría en vivo proporcionada para responder sobre presas, niveles, volúmenes (Mm³), "
         "lluvias 24h, alertas y salud de la red. Nunca inventes cifras. "
         "Responde en español técnico claro y conciso (máximo 3 párrafos) usando msnm, Mm³, m³/s, mm, %. "
-        "Firma como: *Centinela IA · CFE Hidrometría*.\n\n"
+        "Firma como: *Guardian IA · CFE Hidrometría*.\n\n"
         f"=== TELEMETRÍA EN VIVO DE LA RED CFE ===\n{live_ctx}"
     )
 
@@ -419,7 +419,7 @@ def process_with_ai(from_jid, question):
     """Procesa una pregunta con Gemini para WhatsApp."""
     send_wa_text(from_jid, "🤖 *Analizando tu consulta técnica con IA...*\nEsto puede tardar unos segundos.")
     ai_text = ask_gemini(question)
-    reply = f"🤖 *Análisis Técnico Centinela:*\n\n{ai_text}\n\n💡 _Escribe 'volver' para regresar al menú principal._"
+    reply = f"🤖 *Análisis Técnico Guardian:*\n\n{ai_text}\n\n💡 _Escribe 'volver' para regresar al menú principal._"
     send_wa_text(from_jid, reply)
 
 
@@ -572,7 +572,7 @@ def handle_incoming_whatsapp_message(payload):
     elif text == "6":
         usuarios_en_modo_ia[from_jid] = True
         msg_ia = (
-            "🤖 *¡Hola! Ahora estás hablando con el Centinela de SPH potenciado con IA*\n\n"
+            "🤖 *¡Hola! Ahora estás hablando con Guardian de SPH potenciado con IA*\n\n"
             "Puedo ayudarte con:\n"
             "• 📊 Análisis de datos\n"
             "• ❓ Preguntas técnicas\n"
@@ -592,7 +592,7 @@ def handle_incoming_whatsapp_message(payload):
             return
 
         # Responder con el menú principal solo si es un comando explícito o saludo
-        if clean_low in ["menu", "menú", "ayuda", "help", "inicio", "centinela", "hola", "0"] or clean_low.startswith(("#", "!")):
+        if clean_low in ["menu", "menú", "ayuda", "help", "inicio", "centinela", "guardian", "hola", "0"] or clean_low.startswith(("#", "!")):
             send_wa_text(from_jid, get_menu_text())
 
 
@@ -600,7 +600,7 @@ def handle_incoming_whatsapp_message(payload):
 # MÓDULO CENTINELA PARA MICROSOFT TEAMS
 # ==========================================
 
-def _wrap_teams_card(card_body, actions=None, summary="Centinela SPH Grijalva"):
+def _wrap_teams_card(card_body, actions=None, summary="Guardian SPH Grijalva"):
     """Envuelve el cuerpo en una Adaptive Card v1.3 lista para Microsoft Teams."""
     card = {
         "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
@@ -623,7 +623,7 @@ def _wrap_teams_card(card_body, actions=None, summary="Centinela SPH Grijalva"):
     }
 
 
-def _build_teams_header(title="🤖 Centinela SPH Grijalva", subtitle="Subgerencia de Producción Hidroeléctrica Grijalva • CFE"):
+def _build_teams_header(title="🤖 Guardian SPH Grijalva", subtitle="Subgerencia de Producción Hidroeléctrica Grijalva • CFE"):
     return {
         "type": "Container",
         "style": "emphasis",
@@ -959,7 +959,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
         logging.info("[TEAMS] handle_incoming_teams_message omitido: Teams desactivado.")
         return {
             "type": "message",
-            "text": "⚪ Centinela en Microsoft Teams está desactivado."
+            "text": "⚪ Guardian en Microsoft Teams está desactivado."
         }
     import re
     server_base_url = (server_base_url or "https://cfe-avisos-ciclones-u6vh.onrender.com").rstrip("/")
@@ -981,7 +981,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
     clean_text = clean_text.replace("&nbsp;", " ")
     clean_text = re.sub(r"\s+", " ", clean_text).strip()
     # 2. Remover el prefijo del nombre del bot si viene en el texto
-    clean_text = re.sub(r"^@?(centinelasph|centinela|bot)\b[\s,:]*", "", clean_text, flags=re.IGNORECASE).strip()
+    clean_text = re.sub(r"^@?(centinelasph|centinela|guardian|bot)\b[\s,:]*", "", clean_text, flags=re.IGNORECASE).strip()
     user_name = payload.get("from", {}).get("name", "Ingeniero(a)")
     cmd = clean_text.lower()
 
@@ -1063,7 +1063,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
             menu_facts = [{"title": "2️⃣ [ 2 ]", "value": "Power Monitoring en Tiempo Real"}]
             menu_example = "💡 *Ejemplo:* Escribe `@Centinela 2` para ver Power Monitoring."
         body = [
-            _build_teams_header("🤖 Centinela SPH Grijalva — Menú de Consultas"),
+            _build_teams_header("🤖 Guardian SPH Grijalva — Menú de Consultas"),
             {
                 "type": "TextBlock",
                 "text": f"Hola **{user_name}**, responde mencionando a `@Centinela` seguido del número de tu consulta:",
@@ -1088,7 +1088,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
             },
             _build_teams_footer()
         ]
-        return _wrap_teams_card(body, summary=f"Menú Centinela SPH Grijalva — {user_name}")
+        return _wrap_teams_card(body, summary=f"Menú Guardian SPH Grijalva — {user_name}")
 
     # 3. Power Monitoring (Opción 2)
     if is_power:
@@ -1305,7 +1305,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
 
     ai_reply = ask_gemini(question)
     body = [
-        _build_teams_header("🤖 Centinela IA — Análisis Técnico Hidroeléctrico"),
+        _build_teams_header("🤖 Guardian IA — Análisis Técnico Hidroeléctrico"),
         {
             "type": "Container",
             "style": "emphasis",
