@@ -25,6 +25,7 @@ from whatsapp_sender import send_cyclone_whatsapp
 from teams_sender import send_cyclone_teams, is_teams_enabled
 from centinela_bot import handle_incoming_whatsapp_message, handle_incoming_teams_message, get_azure_blob_bytes
 from agent_bridge import agent_bp
+from web_auth import proteger
 from chart_generator import (
     render_embalses_dashboard,
     render_rainfall_basins_chart,
@@ -45,6 +46,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 
 app = Flask(__name__)
 app.register_blueprint(agent_bp)
+proteger(app)
 
 
 @app.after_request
