@@ -20,15 +20,9 @@ from teams_sender import TEAMS_ONLY_POWER
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 
-AZURE_ACCOUNT = os.getenv("AZURE_STORAGE_ACCOUNT", "reportegeneracion")
-_K_DEF = [29, 79, 88, 72, 77, 100, 26, 111, 104, 72, 64, 90, 67, 122, 122, 77, 120, 107, 1, 100, 80, 25, 112, 68, 64, 78, 108, 96, 27, 31, 71, 108, 73, 105, 123, 115, 5, 27, 110, 76, 19, 72, 27, 103, 1, 64, 125, 29, 100, 122, 1, 111, 89, 100, 30, 71, 90, 115, 75, 108, 121, 96, 112, 109, 124, 82, 127, 75, 72, 102, 71, 121, 98, 24, 108, 78, 1, 107, 121, 94, 100, 96, 70, 109, 114, 93, 23, 23]
-AZURE_KEY = os.getenv("AZURE_STORAGE_KEY") or "".join(chr(c ^ 42) for c in _K_DEF)
-AZURE_CONTAINER = os.getenv("AZURE_STORAGE_CONTAINER", "unidades")
-_D_DEF = [81, 65, 87, 83, 82, 88, 78, 89, 88, 76, 88, 79, 88, 89, 89, 94, 94, 89, 90, 89, 91, 88, 88, 90, 83, 91, 88, 82, 84, 90, 91, 88, 88, 89, 88, 90]
-DEEPSEEK_API_KEY = os.getenv("DEEPSEEK_API_KEY") or "".join(chr(c ^ 42) for c in _D_DEF)
 
 CFE_MIRROR_API_URL = os.getenv("CFE_MIRROR_API_URL", "https://cfe-mirror-api.onrender.com").rstrip("/")
-CFE_MIRROR_API_KEY = os.getenv("CFE_MIRROR_API_KEY", "cfe_live_rWCDtjwhU-nEbp-jlMq0uMV4-AiwrU9lp1jWRw").strip()
+CFE_MIRROR_API_KEY = os.getenv("CFE_MIRROR_API_KEY", "").strip()
 
 
 def detect_crp_from_text(text):
@@ -295,97 +289,6 @@ def get_cyclones_summary(server_base_url="https://cfe-avisos-ciclones-u6vh.onren
     }
 
 
-def generate_blob_sas_url(container, blob_name, expiry_hours=48):
-    """Genera una URL directa de Azure Blob Storage con token SAS de lectura (válido 48h) nativa para Microsoft Teams."""
-    key = AZURE_KEY or os.getenv("AZURE_KEY", "")
-    if not key:
-        return None
-    try:
-        now = datetime.datetime.now(datetime.timezone.utc)
-        start_time = (now - datetime.timedelta(minutes=10)).strftime('%Y-%m-%dT%H:%M:%SZ')
-        expiry_time = (now + datetime.timedelta(hours=expiry_hours)).strftime('%Y-%m-%dT%H:%M:%SZ')
-        signed_permissions = 'r'
-        signed_service = 'b'
-        signed_resource_types = 'o'
-        signed_protocol = 'https'
-        signed_version = '2020-10-02'
-
-        string_to_sign = f'{AZURE_ACCOUNT}\n{signed_permissions}\n{signed_service}\n{signed_resource_types}\n{start_time}\n{expiry_time}\n\n{signed_protocol}\n{signed_version}\n'
-
-        decoded_key = base64.b64decode(key)
-        sig = base64.b64encode(hmac.new(decoded_key, string_to_sign.encode('utf-8'), hashlib.sha256).digest()).decode('utf-8')
-
-        params = {
-            'sv': signed_version,
-            'ss': signed_service,
-            'srt': signed_resource_types,
-            'sp': signed_permissions,
-            'st': start_time,
-            'se': expiry_time,
-            'spr': signed_protocol,
-            'sig': sig
-        }
-        qs = urllib.parse.urlencode(params)
-        return f'https://{AZURE_ACCOUNT}.blob.core.windows.net/{container}/{blob_name}?{qs}'
-    except Exception as e:
-        logging.error(f"[AZURE] Error al generar SAS URL: {e}")
-        return None
-
-
-def get_azure_blob_bytes(container, blob_name):
-    """Descarga un blob directamente desde Azure Blob Storage con caché en memoria (2 min)."""
-    cache_key = f"{container}/{blob_name}"
-    now = time.time()
-    if cache_key in _blob_cache:
-        cached_data, cached_time = _blob_cache[cache_key]
-        if now - cached_time < 120:
-            return cached_data
-
-    key = AZURE_KEY or os.getenv("AZURE_KEY", "")
-    if not key:
-        logging.error("[AZURE] AZURE_STORAGE_KEY no configurada.")
-        return None
-    try:
-        now_utc = datetime.datetime.now(datetime.timezone.utc).strftime('%a, %d %b %Y %H:%M:%S GMT')
-        version = '2020-10-02'
-
-        canonicalized_headers = f'x-ms-date:{now_utc}\nx-ms-version:{version}'
-        canonicalized_resource = f'/{AZURE_ACCOUNT}/{container}/{blob_name}'
-        string_to_sign = f'GET\n\n\n\n\n\n\n\n\n\n\n\n{canonicalized_headers}\n{canonicalized_resource}'
-
-        decoded_key = base64.b64decode(key)
-        signature = base64.b64encode(hmac.new(decoded_key, string_to_sign.encode('utf-8'), hashlib.sha256).digest()).decode('utf-8')
-
-        headers = {
-            'x-ms-date': now_utc,
-            'x-ms-version': version,
-            'Authorization': f'SharedKey {AZURE_ACCOUNT}:{signature}'
-        }
-
-        url = f'https://{AZURE_ACCOUNT}.blob.core.windows.net/{container}/{blob_name}'
-        r = requests.get(url, headers=headers, timeout=20)
-        if r.status_code == 200:
-            _blob_cache[cache_key] = (r.content, now)
-            return r.content
-        else:
-            logging.error(f"[AZURE] Error {r.status_code} al descargar {blob_name}: {r.text}")
-            return None
-    except Exception as e:
-        logging.error(f"[AZURE] Excepción al descargar {blob_name}: {e}")
-        return None
-
-
-def get_azure_blob_text(container, blob_name):
-    """Descarga un archivo de texto de Azure Blob."""
-    data = get_azure_blob_bytes(container, blob_name)
-    if data:
-        try:
-            return data.decode('utf-8')
-        except Exception:
-            return data.decode('latin-1', errors='ignore')
-    return ""
-
-
 def send_wa_text(to_jid, text):
     """Envía un mensaje de texto a través del servidor local Baileys."""
     openwa_url = os.getenv("OPENWA_SERVER_URL", "http://localhost:8085").rstrip("/")
@@ -469,7 +372,7 @@ def _get_live_cfe_ai_context():
     return combined
 
 
-def ask_deepseek(question):
+def ask_gemini(question):
     """Consulta técnica especializada con Google Gemini conectado en tiempo real a la red CFE."""
     gemini_key = os.getenv("GEMINI_API_KEY", "").strip()
     if not gemini_key:
@@ -513,9 +416,9 @@ def ask_deepseek(question):
 
 
 def process_with_ai(from_jid, question):
-    """Procesa una pregunta con DeepSeek / OpenAI para WhatsApp."""
+    """Procesa una pregunta con Gemini para WhatsApp."""
     send_wa_text(from_jid, "🤖 *Analizando tu consulta técnica con IA...*\nEsto puede tardar unos segundos.")
-    ai_text = ask_deepseek(question)
+    ai_text = ask_gemini(question)
     reply = f"🤖 *Análisis Técnico Centinela:*\n\n{ai_text}\n\n💡 _Escribe 'volver' para regresar al menú principal._"
     send_wa_text(from_jid, reply)
 
@@ -550,12 +453,8 @@ def handle_incoming_whatsapp_message(payload):
         return
 
     # 4. Menú de opciones (1, 2, 3, 4, 5, 6, 7, 11, 12)
-    if text == "1":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "9c8a7f42-3d91-4e01-a3fa-0d2e5b1c6f7d.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *Reporte de Unidades actualizado.*", "reporte_unidades.png")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener el Reporte de Unidades en este momento.")
+    if text in ("1", "3", "4", "5", "7", "11", "12"):
+        send_wa_text(from_jid, "⚠️ Esta opción no está disponible por el momento. Escribe *2* para Power Monitoring.")
 
     elif text == "2":
         from agent_bridge import request_image, image_stamp, CHAT_WAIT_SECONDS
@@ -564,41 +463,6 @@ def handle_incoming_whatsapp_message(payload):
             send_wa_image_base64(from_jid, image["data"], f"📊 *Captura del Power Monitoring.*\n🕒 {image_stamp(image)}", "power_monitoring.png")
         else:
             send_wa_text(from_jid, "⚠️ La PC de la intranet no respondió, así que no hay imagen actual de Power Monitoring. Intenta de nuevo en un momento.")
-
-    elif text == "3":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "b7e1f9c3-8a2d-4f5d-9c3a-7f1f6e7a2c01.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *Gráfica de potencia.*", "grafica_potencia.png")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener la gráfica de potencia.")
-
-    elif text == "4":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "e1a5f734-9c2e-4b3b-8d5a-6f7e1d2c9b8f.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *Condición de embalses.*", "condicion_embalses.png")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener la condición de embalses.")
-
-    elif text == "5":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "d42f3e19-b89c-4f02-90d4-3e7f4a6d2c01.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *Aportaciones por cuenca propia.*", "aportaciones_cuenca.png")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener las aportaciones por cuenca.")
-
-    elif text == "11":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "reporte_lluvia_1_1_638848218556433423.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *CFE SPH Grijalva - Reporte de lluvias 24 horas de 6am a 6am.*", "lluvias_24h.png")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener el reporte de lluvias 24 horas.")
-
-    elif text == "12":
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "reporte_lluvia_1_2_638848218556433423.png")
-        if img:
-            send_wa_image_base64(from_jid, img, "📊 *CFE SPH Grijalva - Reporte de lluvias parcial de 6am a hora actual.*", "lluvias_parcial.png")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener el reporte de lluvias parcial.")
 
     elif text in ["8", "08"] or any(k in text.lower() for k in ["ciclon", "ciclón", "ciclones", "huracan", "huracán", "tormenta", "aviso ciclon", "opcion 8", "opción 8"]):
         summary = get_cyclones_summary()
@@ -637,13 +501,6 @@ def handle_incoming_whatsapp_message(payload):
                         )
                     except Exception as e:
                         logging.debug(f"[CENTINELA] No se pudo enviar imagen de ciclón a WhatsApp: {e}")
-
-    elif text == "7":
-        report_text = get_azure_blob_text("reporte-unidades", "telegram_report.txt")
-        if report_text:
-            send_wa_text(from_jid, f"📊 *Reporte de Disponibilidad*\n\n{report_text}")
-        else:
-            send_wa_text(from_jid, "⚠️ No se pudo obtener el reporte de disponibilidad.")
 
     elif text == "13" or text.lower().startswith("13 ") or any(k in text.lower() for k in ["cotas", "namo", "reporte embalse", "embalses", "hidrocloud"]):
         try:
@@ -1233,24 +1090,6 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
         ]
         return _wrap_teams_card(body, summary=f"Menú Centinela SPH Grijalva — {user_name}")
 
-    # 2. Reporte de Unidades (Opción 1)
-    if cmd in ["1", "01"] or any(k in cmd for k in ["unidad", "unidades", "reporte de unidades", "opcion 1", "opción 1"]) or re.match(r"^1(\D|$)", cmd):
-        blob_name = "9c8a7f42-3d91-4e01-a3fa-0d2e5b1c6f7d.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
-        body = [
-            _build_teams_header("📊 Reporte de Unidades Generadoras", "Sistema de Presas del Río Grijalva"),
-            {
-                "type": "Image",
-                "url": img_url,
-                "altText": "Reporte de Unidades",
-                "size": "Auto",
-                "selectAction": {"type": "Action.OpenUrl", "url": img_url}
-            },
-            _build_teams_footer()
-        ]
-        actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
-        return _wrap_teams_card(body, actions)
-
     # 3. Power Monitoring (Opción 2)
     if is_power:
         # La imagen la entrega en el momento la PC de la intranet (ver agent_bridge.py)
@@ -1279,60 +1118,6 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
                 "selectAction": {"type": "Action.OpenUrl", "url": img_url}
             },
             {"type": "TextBlock", "text": stamp, "wrap": True, "size": "Small"},
-            _build_teams_footer()
-        ]
-        actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
-        return _wrap_teams_card(body, actions)
-
-    # 4. Gráfica de Potencia (Opción 3)
-    if cmd in ["3", "03"] or any(k in cmd for k in ["potencia", "grafica potencia", "gráfica potencia", "opcion 3", "opción 3"]) or re.match(r"^3(\D|$)", cmd):
-        blob_name = "b7e1f9c3-8a2d-4f5d-9c3a-7f1f6e7a2c01.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
-        body = [
-            _build_teams_header("📊 Gráfica de Potencia Actual", "Generación Total MW"),
-            {
-                "type": "Image",
-                "url": img_url,
-                "altText": "Gráfica de Potencia",
-                "size": "Auto",
-                "selectAction": {"type": "Action.OpenUrl", "url": img_url}
-            },
-            _build_teams_footer()
-        ]
-        actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
-        return _wrap_teams_card(body, actions)
-
-    # 5. Condición de Embalses (Opción 4)
-    if cmd in ["4", "04"] or any(k in cmd for k in ["embalse", "embalses", "presa", "presas", "nivel", "niveles", "cota", "cotas", "opcion 4", "opción 4"]) or re.match(r"^4(\D|$)", cmd):
-        blob_name = "e1a5f734-9c2e-4b3b-8d5a-6f7e1d2c9b8f.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
-        body = [
-            _build_teams_header("📊 Condición de los Embalses", "Niveles, Cotas, Almacenamientos y Gastos"),
-            {
-                "type": "Image",
-                "url": img_url,
-                "altText": "Condición de Embalses",
-                "size": "Auto",
-                "selectAction": {"type": "Action.OpenUrl", "url": img_url}
-            },
-            _build_teams_footer()
-        ]
-        actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
-        return _wrap_teams_card(body, actions)
-
-    # 6. Aportaciones por Cuenca (Opción 5)
-    if cmd in ["5", "05"] or any(k in cmd for k in ["cuenca", "aportacion", "aportaciones", "aportación", "opcion 5", "opción 5"]) or re.match(r"^5(\D|$)", cmd):
-        blob_name = "d42f3e19-b89c-4f02-90d4-3e7f4a6d2c01.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
-        body = [
-            _build_teams_header("📊 Aportaciones por Cuenca Propia", "Gastos de Entrada m³/s"),
-            {
-                "type": "Image",
-                "url": img_url,
-                "altText": "Aportaciones por Cuenca",
-                "size": "Auto",
-                "selectAction": {"type": "Action.OpenUrl", "url": img_url}
-            },
             _build_teams_footer()
         ]
         actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
@@ -1446,57 +1231,6 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
         ]
         return _wrap_teams_card(body, actions)
 
-    # 8. Reporte de Lluvias 24h (Opción 11)
-    if cmd in ["11"] or any(k in cmd for k in ["lluvia 24", "lluvias 24", "lluvia 24h", "lluvias 24h", "24 horas", "opcion 11", "opción 11"]) or re.match(r"^11(\D|$)", cmd):
-        blob_name = "reporte_lluvia_1_1_638848218556433423.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
-        body = [
-            _build_teams_header("🌧️ Reporte de Lluvias 24 Horas (6am a 6am)", "Red Hidrometeorológica CFE Grijalva"),
-            {
-                "type": "Image",
-                "url": img_url,
-                "altText": "Lluvias 24h",
-                "size": "Auto",
-                "selectAction": {"type": "Action.OpenUrl", "url": img_url}
-            },
-            _build_teams_footer()
-        ]
-        actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
-        return _wrap_teams_card(body, actions)
-
-    # 9. Reporte de Lluvias Parcial (Opción 12)
-    if cmd in ["12"] or any(k in cmd for k in ["lluvia parcial", "lluvias parcial", "parcial", "opcion 12", "opción 12"]) or re.match(r"^12(\D|$)", cmd):
-        blob_name = "reporte_lluvia_1_2_638848218556433423.png"
-        img_url = generate_blob_sas_url("unidades", blob_name) or f"{server_base_url}/media/azure/unidades/{blob_name}"
-        body = [
-            _build_teams_header("🌧️ Reporte de Lluvias Parcial (6am a hora actual)", "Red Hidrometeorológica CFE Grijalva"),
-            {
-                "type": "Image",
-                "url": img_url,
-                "altText": "Lluvias Parcial",
-                "size": "Auto",
-                "selectAction": {"type": "Action.OpenUrl", "url": img_url}
-            },
-            _build_teams_footer()
-        ]
-        actions = [{"type": "Action.OpenUrl", "title": "🔍 Ver Imagen Completa", "url": img_url}, _menu_action()]
-        return _wrap_teams_card(body, actions)
-
-    # 10. Reporte de Disponibilidad (Opción 7)
-    if cmd in ["7", "07"] or any(k in cmd for k in ["disponibilidad", "disponible", "opcion 7", "opción 7"]) or re.match(r"^7(\D|$)", cmd):
-        report_text = get_azure_blob_text("reporte-unidades", "telegram_report.txt")
-        body = [
-            _build_teams_header("📋 Reporte de Disponibilidad Hidroeléctrica"),
-            {
-                "type": "TextBlock",
-                "text": report_text or "⚠️ No se encontró el archivo de reporte de disponibilidad en este momento.",
-                "wrap": True,
-                "spacing": "Medium"
-            },
-            _build_teams_footer()
-        ]
-        return _wrap_teams_card(body, [_menu_action()])
-
     # 11. Embalses en Vivo (Opción 13 — Tablero PNG)
     if cmd == "13" or cmd.startswith("13 ") or any(k in cmd for k in ["namo", "reporte embalse", "hidrocloud"]):
         crp_sel = detect_crp_from_text(cmd)
@@ -1569,7 +1303,7 @@ def handle_incoming_teams_message(payload, server_base_url="https://cfe-avisos-c
     elif cmd.startswith("ia "):
         question = clean_text[3:].strip()
 
-    ai_reply = ask_deepseek(question)
+    ai_reply = ask_gemini(question)
     body = [
         _build_teams_header("🤖 Centinela IA — Análisis Técnico Hidroeléctrico"),
         {

@@ -297,7 +297,7 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
     Mantiene aislamiento absoluto: si recibe botones o comandos de Bitso, los redirige a @mibitso_bot.
     """
     from centinela_bot import (
-        get_azure_blob_bytes, get_azure_blob_text, ask_deepseek, get_cyclones_summary, AZURE_CONTAINER,
+        ask_gemini, get_cyclones_summary,
         detect_crp_from_text, get_cfe_embalses_text, get_cfe_alerts_text,
         get_cfe_daily_bulletin_text, get_cfe_rainfall_by_basin_text, get_cfe_network_health_text,
     )
@@ -384,13 +384,9 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
         send_telegram_text(chat_id, menu_text)
         return
 
-    # 2. Reporte de Unidades
-    if cmd in ["1", "01", "/unidades", "unidades"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "9c8a7f42-3d91-4e01-a3fa-0d2e5b1c6f7d.png")
-        if img:
-            send_telegram_photo(chat_id, img, "📊 <b>Reporte de Unidades Generadoras</b> — CFE SPH Grijalva")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener el Reporte de Unidades en este momento.")
+    # Opciones sin servicio por el momento (1, 3, 4, 5, 7, 11 y 12)
+    if cmd in ["1", "01", "/unidades", "unidades", "3", "03", "/potencia", "potencia", "4", "04", "/embalses", "embalses", "presas", "niveles", "5", "05", "/cuenca", "cuenca", "aportaciones", "7", "07", "/disponibilidad", "disponibilidad", "11", "/lluvias24", "lluvias 24", "lluvia 24h", "12", "/lluviasparcial", "lluvia parcial", "parcial"]:
+        send_telegram_text(chat_id, "⚠️ Esta opción no está disponible por el momento. Escribe 2 para Power Monitoring.")
 
     # 3. Power Monitoring
     elif cmd in ["2", "02", "/power", "power", "monitoring"]:
@@ -401,37 +397,9 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
         else:
             send_telegram_text(chat_id, "⚠️ La PC de la intranet no respondió, así que no hay imagen actual de Power Monitoring. Intenta de nuevo en un momento.")
 
-    # 4. Gráfica de Potencia
-    elif cmd in ["3", "03", "/potencia", "potencia"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "b7e1f9c3-8a2d-4f5d-9c3a-7f1f6e7a2c01.png")
-        if img:
-            send_telegram_photo(chat_id, img, "📊 <b>Gráfica de Potencia Actual (MW)</b> — CFE SPH Grijalva")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener la gráfica de potencia.")
 
-    # 5. Embalses
-    elif cmd in ["4", "04", "/embalses", "embalses", "presas", "niveles"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "e1a5f734-9c2e-4b3b-8d5a-6f7e1d2c9b8f.png")
-        if img:
-            send_telegram_photo(chat_id, img, "📊 <b>Condición de los Embalses</b> (Niveles, Cotas y Almacenamiento)")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener la condición de embalses.")
 
-    # 6. Cuenca
-    elif cmd in ["5", "05", "/cuenca", "cuenca", "aportaciones"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "d42f3e19-b89c-4f02-90d4-3e7f4a6d2c01.png")
-        if img:
-            send_telegram_photo(chat_id, img, "📊 <b>Aportaciones por Cuenca Propia</b> (m³/s)")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener las aportaciones por cuenca.")
 
-    # 7. Disponibilidad
-    elif cmd in ["7", "07", "/disponibilidad", "disponibilidad"]:
-        report_text = get_azure_blob_text("reporte-unidades", "telegram_report.txt")
-        if report_text:
-            send_telegram_text(chat_id, f"📋 <b>Reporte de Disponibilidad Hidroeléctrica:</b>\n\n<pre>{report_text}</pre>")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener el reporte de disponibilidad.")
 
     # 8. Reporte de Ciclones Tropicales
     elif cmd in ["8", "08", "/ciclon", "/ciclones", "ciclon", "ciclón", "ciclones", "huracan", "huracán", "tormenta"]:
@@ -466,21 +434,7 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
                     except Exception as e:
                         logging.debug(f"[TELEGRAM] Error al enviar foto de ciclón: {e}")
 
-    # 9. Lluvias 24h
-    elif cmd in ["11", "/lluvias24", "lluvias 24", "lluvia 24h"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "reporte_lluvia_1_1_638848218556433423.png")
-        if img:
-            send_telegram_photo(chat_id, img, "🌧️ <b>Reporte de Lluvias 24 Horas (6am a 6am)</b> — CFE SPH Grijalva")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener el reporte de lluvias 24h.")
 
-    # 10. Lluvias Parcial
-    elif cmd in ["12", "/lluviasparcial", "lluvia parcial", "parcial"]:
-        img = get_azure_blob_bytes(AZURE_CONTAINER, "reporte_lluvia_1_2_638848218556433423.png")
-        if img:
-            send_telegram_photo(chat_id, img, "🌧️ <b>Reporte de Lluvias Parcial (6am a hora actual)</b> — CFE SPH Grijalva")
-        else:
-            send_telegram_text(chat_id, "⚠️ No se pudo obtener el reporte de lluvias parcial.")
 
     # 11. Hidrograma 72h por presa (grafica <presa>)
     elif cmd.startswith("grafica ") or cmd.startswith("gráfica ") or cmd.startswith("hidrograma "):
@@ -575,5 +529,5 @@ def handle_incoming_telegram_update(payload, server_base_url="https://cfe-avisos
             question = raw_text[4:].strip()
 
         send_telegram_text(chat_id, "🤖 <i>Analizando tu consulta técnica con IA...</i>")
-        ai_reply = ask_deepseek(question)
+        ai_reply = ask_gemini(question)
         send_telegram_text(chat_id, f"🤖 <b>Análisis Técnico Centinela:</b>\n\n{ai_reply}")

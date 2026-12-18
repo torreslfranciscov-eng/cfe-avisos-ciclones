@@ -27,7 +27,7 @@ if (fs.existsSync(envPath)) {
 }
 
 const MIRROR_API_URL = (process.env.CFE_MIRROR_API_URL || 'https://cfe-mirror-api.onrender.com').replace(/\/+$/, '');
-const MIRROR_API_KEY = (process.env.CFE_MIRROR_API_KEY || 'cfe_live_rWCDtjwhU-nEbp-jlMq0uMV4-AiwrU9lp1jWRw').trim();
+const MIRROR_API_KEY = (process.env.CFE_MIRROR_API_KEY || '').trim();
 
 const VALID_CRPS = ['SURESTE', 'GOLFO', 'BALSAS', 'SANTIAGO', 'NOROESTE'];
 

@@ -33,7 +33,7 @@ BLUE_MAIN = "#2563EB"
 BLUE_DARK = "#1E3A8A"
 
 MIRROR_URL = os.getenv("CFE_MIRROR_API_URL", "https://cfe-mirror-api.onrender.com").rstrip("/")
-MIRROR_KEY = os.getenv("CFE_MIRROR_API_KEY", "cfe_live_rWCDtjwhU-nEbp-jlMq0uMV4-AiwrU9lp1jWRw").strip()
+MIRROR_KEY = os.getenv("CFE_MIRROR_API_KEY", "").strip()
 
 plt.rcParams["font.family"] = "DejaVu Sans"
 plt.rcParams["axes.edgecolor"] = BORDER_COLOR

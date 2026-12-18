@@ -62,53 +62,6 @@ const usuariosEnModoIA = new Set();
 const mensajesProcesados = new Map();
 const recentSentTexts = new Set();
 
-function downloadAzureBlob(container, blob) {
-    return new Promise((resolve) => {
-        try {
-            const nowUtc = new Date().toUTCString();
-            const version = '2020-10-02';
-            const canonicalizedHeaders = `x-ms-date:${nowUtc}\nx-ms-version:${version}`;
-            const canonicalizedResource = `/${AZURE_ACCOUNT}/${container}/${blob}`;
-            const stringToSign = `GET\n\n\n\n\n\n\n\n\n\n\n\n${canonicalizedHeaders}\n${canonicalizedResource}`;
-
-            const decodedKey = Buffer.from(AZURE_KEY, 'base64');
-            const signature = crypto.createHmac('sha256', decodedKey).update(stringToSign, 'utf8').digest('base64');
-
-            const options = {
-                hostname: `${AZURE_ACCOUNT}.blob.core.windows.net`,
-                path: `/${container}/${blob}`,
-                method: 'GET',
-                headers: {
-                    'x-ms-date': nowUtc,
-                    'x-ms-version': version,
-                    'Authorization': `SharedKey ${AZURE_ACCOUNT}:${signature}`
-                }
-            };
-
-            const req = https.request(options, (res) => {
-                const chunks = [];
-                res.on('data', chunk => chunks.push(chunk));
-                res.on('end', () => {
-                    if (res.statusCode === 200) {
-                        resolve(Buffer.concat(chunks));
-                    } else {
-                        console.error(`[AZURE] Error ${res.statusCode} al descargar ${blob}`);
-                        resolve(null);
-                    }
-                });
-            });
-            req.on('error', (err) => {
-                console.error(`[AZURE] Error en petición a ${blob}:`, err.message);
-                resolve(null);
-            });
-            req.end();
-        } catch (e) {
-            console.error('[AZURE] Excepción:', e.message);
-            resolve(null);
-        }
-    });
-}
-
 function getMenuText() {
     return (
         "✅ *Hola, soy el Centinela, tu asistente desarrollado por SPH Grijalva.*\n" +
@@ -612,12 +565,8 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
     }
 
     // Opciones del Menú
-    if (body === '1') {
-        await notifyProcessing("Obteniendo Reporte de Unidades...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, '9c8a7f42-3d91-4e01-a3fa-0d2e5b1c6f7d.png');
-        if (buf) await sendImg(buf, '📊 *Reporte de Unidades actualizado.*', 'reporte_unidades.png');
-        else await sendMsg('⚠️ No se pudo obtener el Reporte de Unidades en este momento.');
-        await finishProcessing(!!buf);
+    if (['1', '3', '4', '5', '7', '11', '12'].includes(body)) {
+        await sendMsg('⚠️ Esta opción no está disponible por el momento. Escribe *2* para Power Monitoring.');
     } else if (body === '2') {
         await notifyProcessing("Obteniendo captura de Power Monitoring...");
         // La imagen la entrega en el momento la PC de la intranet (ver agent_bridge.py)
@@ -625,36 +574,6 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
         if (r.ok) await sendImg(r.buffer, `📊 *Captura del Power Monitoring.*\n🕒 ${r.caption}`, 'power_monitoring.png');
         else await sendMsg('⚠️ La PC de la intranet no respondió, así que no hay imagen actual de Power Monitoring. Intenta de nuevo en un momento.');
         await finishProcessing(r.ok);
-    } else if (body === '3') {
-        await notifyProcessing("Obteniendo Gráfica de Potencia...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, 'b7e1f9c3-8a2d-4f5d-9c3a-7f1f6e7a2c01.png');
-        if (buf) await sendImg(buf, '📊 *Gráfica de potencia.*', 'grafica_potencia.png');
-        else await sendMsg('⚠️ No se pudo obtener la gráfica de potencia.');
-        await finishProcessing(!!buf);
-    } else if (body === '4') {
-        await notifyProcessing("Obteniendo Condición de Embalses...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, 'e1a5f734-9c2e-4b3b-8d5a-6f7e1d2c9b8f.png');
-        if (buf) await sendImg(buf, '📊 *Condición de embalses.*', 'condicion_embalses.png');
-        else await sendMsg('⚠️ No se pudo obtener la condición de embalses.');
-        await finishProcessing(!!buf);
-    } else if (body === '5') {
-        await notifyProcessing("Obteniendo Aportaciones por Cuenca Propia...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, 'd42f3e19-b89c-4f02-90d4-3e7f4a6d2c01.png');
-        if (buf) await sendImg(buf, '📊 *Aportaciones por cuenca propia.*', 'aportaciones_cuenca.png');
-        else await sendMsg('⚠️ No se pudo obtener las aportaciones por cuenca.');
-        await finishProcessing(!!buf);
-    } else if (body === '11') {
-        await notifyProcessing("Obteniendo Reporte de Lluvias 24h...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, 'reporte_lluvia_1_1_638848218556433423.png');
-        if (buf) await sendImg(buf, '📊 *CFE SPH Grijalva - Reporte de lluvias 24 horas de 6am a 6am.*', 'lluvias_24h.png');
-        else await sendMsg('⚠️ No se pudo obtener el reporte de lluvias 24 horas.');
-        await finishProcessing(!!buf);
-    } else if (body === '12') {
-        await notifyProcessing("Obteniendo Reporte de Lluvias Parcial...");
-        const buf = await downloadAzureBlob(AZURE_CONTAINER, 'reporte_lluvia_1_2_638848218556433423.png');
-        if (buf) await sendImg(buf, '📊 *CFE SPH Grijalva - Reporte de lluvias parcial de 6am a hora actual.*', 'lluvias_parcial.png');
-        else await sendMsg('⚠️ No se pudo obtener el reporte de lluvias parcial.');
-        await finishProcessing(!!buf);
     } else if (cleanCmd.startsWith('grafica ') || cleanCmd.startsWith('gráfica ') || cleanCmd.startsWith('hidrograma ')) {
         const presaQ = body.replace(/^(?:grafica|gráfica|hidrograma)\s+/i, '').trim();
         await notifyProcessing(`Generando hidrograma 72h de ${presaQ}...`);
@@ -888,12 +807,6 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
             await sendMsg('⚠️ Error al consultar el monitor de sismos (SSN / USGS).');
             await finishProcessing(false);
         }
-    } else if (body === '7') {
-        await notifyProcessing("Consultando Reporte de Disponibilidad...");
-        const buf = await downloadAzureBlob('reporte-unidades', 'telegram_report.txt');
-        if (buf) await sendMsg(`📊 *Reporte de Disponibilidad*\n\n${buf.toString('utf8')}`);
-        else await sendMsg('⚠️ No se pudo obtener el reporte de disponibilidad.');
-        await finishProcessing(!!buf);
     } else if (['8', '08', 'ciclon', 'ciclón', 'ciclones', 'huracan', 'huracán', 'tormenta'].includes(cleanCmd)) {
         await notifyProcessing("Consultando avisos de ciclones tropicales (SMN / CONAGUA)...");
         try {

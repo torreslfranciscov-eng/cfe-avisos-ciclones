@@ -12,8 +12,6 @@ import re
 import json
 import math
 import time
-import hmac
-import base64
 import hashlib
 import logging
 import xml.etree.ElementTree as ET
@@ -44,20 +42,8 @@ SISMO_FIRST_BOOT_WINDOW_MIN = int(os.getenv("SISMO_FIRST_BOOT_WINDOW_MIN", "45")
 MEX_LAT_MIN, MEX_LAT_MAX = 13.0, 33.0
 MEX_LON_MIN, MEX_LON_MAX = -119.0, -86.0
 
-# Persistencia local + Azure Blob (misma cuenta ya usada en el proyecto)
+# Persistencia local del estado de sismos
 LOCAL_STATE_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "state_sismos.json")
-AZURE_ACCOUNT = os.getenv("AZURE_STORAGE_ACCOUNT", "reportegeneracion")
-_K_DEF = [
-    29, 79, 88, 72, 77, 100, 26, 111, 104, 72, 64, 90, 67, 122, 122, 77,
-    120, 107, 1, 100, 80, 25, 112, 68, 64, 78, 108, 96, 27, 31, 71, 108,
-    73, 105, 123, 115, 5, 27, 110, 76, 19, 72, 27, 103, 1, 64, 125, 29,
-    100, 122, 1, 111, 89, 100, 30, 71, 90, 115, 75, 108, 121, 96, 112, 109,
-    124, 82, 127, 75, 72, 102, 71, 121, 98, 24, 108, 78, 1, 107, 121, 94,
-    100, 96, 70, 109, 114, 93, 23, 23
-]
-AZURE_KEY = os.getenv("AZURE_STORAGE_KEY") or "".join(chr(c ^ 42) for c in _K_DEF)
-AZURE_CONTAINER = os.getenv("AZURE_STORAGE_CONTAINER", "unidades")
-AZURE_SISMOS_BLOB = os.getenv("AZURE_SISMOS_STATE_BLOB", "sismos_state/notified_sismos.json")
 
 # Catálogo ampliado de centrales hidroeléctricas / presas CFE (zonas sísmicas y sistemas principales)
 CFE_DAMS = [
@@ -377,47 +363,11 @@ def get_recent_earthquakes(min_mag=4.0, limit=20, force_refresh=False):
 
 
 # ---------------------------------------------------------------------------
-# Persistencia de sismos ya notificados (Local + Azure Blob)
+# Persistencia de sismos ya notificados (local)
 # ---------------------------------------------------------------------------
 
-def _azure_blob_request(method, payload=None, content_type=""):
-    try:
-        now_utc = datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S GMT")
-        version = "2020-10-02"
-        content_len = str(len(payload)) if payload is not None else ""
-        headers = {
-            "x-ms-date": now_utc,
-            "x-ms-version": version,
-        }
-        if method == "PUT":
-            headers["x-ms-blob-type"] = "BlockBlob"
-            if content_type:
-                headers["Content-Type"] = content_type
-
-        ms_headers = "\n".join(
-            f"{k.lower()}:{headers[k]}"
-            for k in sorted(headers.keys(), key=lambda s: s.lower())
-            if k.lower().startswith("x-ms-")
-        )
-        canonical_resource = f"/{AZURE_ACCOUNT}/{AZURE_CONTAINER}/{AZURE_SISMOS_BLOB}"
-        string_to_sign = (
-            f"{method}\n\n\n{content_len}\n\n{content_type}\n\n\n\n\n\n\n"
-            f"{ms_headers}\n{canonical_resource}"
-        )
-        sig = base64.b64encode(
-            hmac.new(base64.b64decode(AZURE_KEY), string_to_sign.encode("utf-8"), hashlib.sha256).digest()
-        ).decode("utf-8")
-        headers["Authorization"] = f"SharedKey {AZURE_ACCOUNT}:{sig}"
-
-        url = f"https://{AZURE_ACCOUNT}.blob.core.windows.net/{AZURE_CONTAINER}/{AZURE_SISMOS_BLOB}"
-        return requests.request(method, url, headers=headers, data=payload, timeout=10)
-    except Exception as e:
-        logger.debug(f"[SISMOS-STATE] Error Azure {method}: {e}")
-        return None
-
-
 def load_notified_state():
-    """Carga el registro de sismos notificados (local primero, luego Azure)."""
+    """Carga el registro de sismos notificados ."""
     if os.path.exists(LOCAL_STATE_FILE):
         try:
             with open(LOCAL_STATE_FILE, "r", encoding="utf-8") as f:
@@ -427,22 +377,11 @@ def load_notified_state():
         except Exception:
             pass
 
-    resp = _azure_blob_request("GET")
-    if resp is not None and resp.status_code == 200:
-        try:
-            data = resp.json()
-            if isinstance(data, dict) and isinstance(data.get("notified"), dict):
-                with open(LOCAL_STATE_FILE, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-                return data, False
-        except Exception:
-            pass
-
     return {"notified": {}, "updated_at": None}, True
 
 
 def save_notified_state(state):
-    """Guarda el registro en disco local y en Azure Blob (manteniendo los últimos 150)."""
+    """Guarda el registro en disco local (manteniendo los últimos 150)."""
     notified = state.get("notified", {})
     if len(notified) > 150:
         ordered = sorted(notified.items(), key=lambda kv: kv[1].get("time_ms", 0), reverse=True)[:150]
@@ -456,7 +395,6 @@ def save_notified_state(state):
     except Exception as e:
         logger.warning(f"[SISMOS-STATE] Error guardando estado local: {e}")
 
-    _azure_blob_request("PUT", payload=raw, content_type="application/json")
 
 
 def _find_matching_notified_key(notified_dict, ev):

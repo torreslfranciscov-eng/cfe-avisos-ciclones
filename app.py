@@ -23,7 +23,7 @@ from email_sender import send_cyclone_email, send_whatsapp_disconnected_alert
 from telegram_sender import send_cyclone_telegram, handle_incoming_telegram_update
 from whatsapp_sender import send_cyclone_whatsapp
 from teams_sender import send_cyclone_teams, is_teams_enabled
-from centinela_bot import handle_incoming_whatsapp_message, handle_incoming_teams_message, get_azure_blob_bytes
+from centinela_bot import handle_incoming_whatsapp_message, handle_incoming_teams_message
 from agent_bridge import agent_bp
 from web_auth import proteger
 from chart_generator import (
@@ -367,7 +367,6 @@ def index():
 def teams_dashboard():
     """Dashboard operativo dedicado para embeber como Tab fijo en Microsoft Teams."""
     from datetime import datetime, timezone, timedelta
-    from centinela_bot import generate_blob_sas_url
     zona_mx = timezone(timedelta(hours=-6))
     ahora = datetime.now(zona_mx).strftime("%d/%m/%Y %H:%M CST")
 
@@ -400,13 +399,6 @@ def teams_dashboard():
         kpi_unidades = ultima.get("unidades") or "—"
         kpi_aportacion = ultima.get("aportacion") or "—"
         kpi_central = f"Último reporte: {ultima.get('central', 'Central')} ({ultima.get('timestamp', '')})"
-
-    # Generar URLs seguras SAS para reportes gráficos
-    server_base = request.host_url.rstrip("/")
-    img_unidades = generate_blob_sas_url("unidades", "9c8a7f42-3d91-4e01-a3fa-0d2e5b1c6f7d.png") or f"{server_base}/media/azure/unidades/9c8a7f42-3d91-4e01-a3fa-0d2e5b1c6f7d.png"
-    img_power = generate_blob_sas_url("unidades", "6f3b2c91-91df-41b6-9a1e-c3f0d0c8e24a.png") or f"{server_base}/media/azure/unidades/6f3b2c91-91df-41b6-9a1e-c3f0d0c8e24a.png"
-    img_embalses = generate_blob_sas_url("unidades", "e1a5f734-9c2e-4b3b-8d5a-6f7e1d2c9b8f.png") or f"{server_base}/media/azure/unidades/e1a5f734-9c2e-4b3b-8d5a-6f7e1d2c9b8f.png"
-    img_lluvias = generate_blob_sas_url("unidades", "reporte_lluvia_1_1_638848218556433423.png") or f"{server_base}/media/azure/unidades/reporte_lluvia_1_1_638848218556433423.png"
 
     # Construir filas de la bitácora
     filas_html = ""
@@ -724,29 +716,6 @@ def teams_dashboard():
                 </table>
             </div>
 
-            <!-- Reportes visuales -->
-            <div class="section-header">
-                <div class="section-title" style="border-color:var(--accent-blue);">📊 Monitoreo Visual en Tiempo Real</div>
-            </div>
-            <div class="image-grid">
-                <div class="image-card">
-                    <div class="label">⚡ Reporte de Unidades Generadoras</div>
-                    <img src=\"""" + img_unidades + """\" alt="Unidades Generadoras" onerror="this.parentElement.innerHTML='<div style=\\'padding:3rem;text-align:center;color:var(--text-muted)\\'>Conectando con Azure Storage...</div>'">
-                </div>
-                <div class="image-card">
-                    <div class="label">📊 Power Monitoring</div>
-                    <img src=\"""" + img_power + """\" alt="Power Monitoring" onerror="this.parentElement.innerHTML='<div style=\\'padding:3rem;text-align:center;color:var(--text-muted)\\'>Conectando con Azure Storage...</div>'">
-                </div>
-                <div class="image-card">
-                    <div class="label">🌊 Condición de Embalses</div>
-                    <img src=\"""" + img_embalses + """\" alt="Condición de Embalses" onerror="this.parentElement.innerHTML='<div style=\\'padding:3rem;text-align:center;color:var(--text-muted)\\'>Conectando con Azure Storage...</div>'">
-                </div>
-                <div class="image-card">
-                    <div class="label">🌧️ Reporte de Lluvias 24h</div>
-                    <img src=\"""" + img_lluvias + """\" alt="Reporte de Lluvias" onerror="this.parentElement.innerHTML='<div style=\\'padding:3rem;text-align:center;color:var(--text-muted)\\'>Conectando con Azure Storage...</div>'">
-                </div>
-            </div>
-
             <div class="footer">
                 Subgerencia de Producción Hidroeléctrica Grijalva • Gerencia de Ingeniería Civil • CFE Generación<br>
                 Auto-sincronización con Microsoft Teams • Refresh cada 60s
@@ -1028,20 +997,6 @@ def telegram_centinela_webhook():
     if payload:
         threading.Thread(target=handle_incoming_telegram_update, args=(payload,), kwargs={"server_base_url": server_base_url}, daemon=True).start()
     return jsonify({"status": "received"}), 200
-
-
-@app.route("/media/azure/<container>/<blob_name>", methods=["GET"])
-def media_azure_blob(container, blob_name):
-    """Sirve imágenes y archivos descargados dinámicamente de Azure Blob Storage."""
-    data = get_azure_blob_bytes(container, blob_name)
-    if not data:
-        return "Blob not found", 404
-    mimetype = "image/png"
-    if blob_name.endswith(".jpg") or blob_name.endswith(".jpeg"):
-        mimetype = "image/jpeg"
-    elif blob_name.endswith(".txt"):
-        mimetype = "text/plain; charset=utf-8"
-    return Response(data, mimetype=mimetype)
 
 
 @app.route("/media/cyclone/<path:filename>", methods=["GET"])
