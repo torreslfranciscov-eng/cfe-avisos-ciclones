@@ -692,6 +692,7 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
                 await finishProcessing(true);
                 return;
             }
+            await sendMsg('⚠️ No fue posible obtener el corte parcial de lluvia de Grijalva (el servicio de datos no respondió). Intenta de nuevo en unos minutos.');
             await finishProcessing(false);
         } catch (e) {
             console.error('[CENTINELA] Error consultando corte parcial Grijalva opción 20:', e.message);
@@ -722,6 +723,7 @@ async function procesarMensajeCentinela(fromJid, text, msgId, msgKey = null) {
                 await finishProcessing(true);
                 return;
             }
+            await sendMsg('⚠️ No fue posible obtener el reporte de precipitación 24 horas de Grijalva (el servicio de datos no respondió). Intenta de nuevo en unos minutos.');
             await finishProcessing(false);
         } catch (e) {
             console.error('[CENTINELA] Error consultando corte 24h Grijalva opción 19:', e.message);
