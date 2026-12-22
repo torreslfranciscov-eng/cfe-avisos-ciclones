@@ -9,6 +9,39 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
     let isUploading = false;
     let pendingUpload = false;
     let lastUploadHash = null;
+    let lastBackupAt = null;
+    let lastRestoreAt = null;
+    let lastError = null;
+    let lastFileCount = 0;
+    let lastSizeKb = 0;
+
+    function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function azureRequestWithRetry(method, extraHeaders = {}, payload = null, timeoutMs = 20000, maxAttempts = 3) {
+        let lastErr = null;
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+            try {
+                const res = await azureRequest(method, extraHeaders, payload, timeoutMs);
+                if (res.statusCode >= 500 && attempt < maxAttempts) {
+                    const waitMs = 1500 * attempt;
+                    console.warn(`☁️ [AUTH-SYNC] Azure ${method} HTTP ${res.statusCode} (intento ${attempt}/${maxAttempts}); reintentando en ${waitMs}ms...`);
+                    await sleep(waitMs);
+                    continue;
+                }
+                return res;
+            } catch (err) {
+                lastErr = err;
+                if (attempt < maxAttempts) {
+                    const waitMs = 1500 * attempt;
+                    console.warn(`☁️ [AUTH-SYNC] Azure ${method} falló (${err.message}) [intento ${attempt}/${maxAttempts}]; reintentando en ${waitMs}ms...`);
+                    await sleep(waitMs);
+                }
+            }
+        }
+        throw lastErr || new Error(`Azure ${method} falló tras ${maxAttempts} intentos`);
+    }
 
     function azureRequest(method, extraHeaders = {}, payload = null, timeoutMs = 20000) {
         return new Promise((resolve, reject) => {
@@ -102,12 +135,13 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
         }
 
         try {
-            const res = await azureRequest('GET');
+            const res = await azureRequestWithRetry('GET');
             if (res.statusCode === 404) {
                 console.log('☁️ [AUTH-SYNC] No existe sesión previa en Azure Blob; se requerirá escanear QR.');
                 return false;
             }
             if (res.statusCode !== 200) {
+                lastError = `GET HTTP ${res.statusCode}`;
                 console.error(`☁️ [AUTH-SYNC] Error HTTP ${res.statusCode} al descargar sesión de Azure.`);
                 return false;
             }
@@ -115,6 +149,7 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
             const rawJson = zlib.gunzipSync(res.body).toString('utf8');
             const snapshot = JSON.parse(rawJson);
             if (!snapshot || !snapshot.files || !snapshot.files['creds.json']) {
+                lastError = 'Snapshot inválido o sin creds.json';
                 console.warn('☁️ [AUTH-SYNC] Snapshot en Azure inválido o sin creds.json.');
                 return false;
             }
@@ -129,9 +164,14 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
             }
 
             lastUploadHash = crypto.createHash('sha256').update(JSON.stringify(snapshot.files)).digest('hex');
+            lastRestoreAt = new Date().toISOString();
+            lastFileCount = count;
+            lastSizeKb = Number((res.body.length / 1024).toFixed(1));
+            lastError = null;
             console.log(`☁️ [AUTH-SYNC] Sesión de WhatsApp restaurada desde Azure (${count} archivos, actualizada: ${snapshot.updatedAt || 'N/A'}).`);
             return true;
         } catch (err) {
+            lastError = err.message;
             console.error('☁️ [AUTH-SYNC] Error al restaurar sesión desde Azure:', err.message);
             return false;
         }
@@ -179,7 +219,7 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
             }
 
             const gzipped = zlib.gzipSync(Buffer.from(JSON.stringify(payloadObj), 'utf8'), { level: 6 });
-            const res = await azureRequest(
+            const res = await azureRequestWithRetry(
                 'PUT',
                 {
                     'x-ms-blob-type': 'BlockBlob',
@@ -190,13 +230,19 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
 
             if (res.statusCode === 201 || res.statusCode === 200) {
                 lastUploadHash = currentHash;
-                console.log(`☁️ [AUTH-SYNC] Sesión respaldada en Azure (${Object.keys(files).length} archivos, ${(gzipped.length / 1024).toFixed(1)} KB) [${reason}].`);
+                lastBackupAt = payloadObj.updatedAt;
+                lastFileCount = Object.keys(files).length;
+                lastSizeKb = Number((gzipped.length / 1024).toFixed(1));
+                lastError = null;
+                console.log(`☁️ [AUTH-SYNC] Sesión respaldada en Azure (${lastFileCount} archivos, ${lastSizeKb.toFixed(1)} KB) [${reason}].`);
                 return true;
             }
 
+            lastError = `PUT HTTP ${res.statusCode}`;
             console.error(`☁️ [AUTH-SYNC] Error HTTP ${res.statusCode} al respaldar sesión en Azure.`);
             return false;
         } catch (err) {
+            lastError = err.message;
             console.error('☁️ [AUTH-SYNC] Error al respaldar sesión en Azure:', err.message);
             return false;
         } finally {
@@ -240,13 +286,28 @@ function createAzureAuthSync({ account, key, container, blobName = 'baileys_auth
         }
     }
 
+    function getStatus() {
+        return {
+            enabled: !disabled,
+            account,
+            container,
+            blobName,
+            lastBackupAt,
+            lastRestoreAt,
+            lastFileCount,
+            lastSizeKb,
+            lastError
+        };
+    }
+
     return {
         restoreAuthFromAzure,
         backupAuthToAzure,
         scheduleAuthBackup,
         flushAuthBackup,
         deleteAuthFromAzure,
-        cancelPendingBackup
+        cancelPendingBackup,
+        getStatus
     };
 }
 

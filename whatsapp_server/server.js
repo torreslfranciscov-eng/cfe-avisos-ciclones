@@ -120,7 +120,8 @@ app.get('/status', (req, res) => {
         consecutiveCloses: consecutiveCloses,
         lastCloseAt: lastCloseAt,
         webhookUrl: webhookUrl,
-        port: PORT
+        port: PORT,
+        authSync: authSync.getStatus()
     });
 });
 
@@ -1687,6 +1688,7 @@ async function resolveWaVersion() {
 let isStarting = false;
 let consecutiveCloses = 0;
 let lastCloseAt = null;
+let periodicBackupTimer = null;
 
 async function startBaileys() {
     if (isStarting) return;
@@ -1833,6 +1835,10 @@ async function startBaileys() {
                 lastCloseAt = new Date().toISOString();
                 console.log(`Conexión cerrada (status: ${statusCode}${closeMsg ? ', ' + closeMsg : ''}) [consecutivas: ${consecutiveCloses}]. Reconectando...`);
                 clientStatus = 'DISCONNECTED';
+                if (periodicBackupTimer) {
+                    clearInterval(periodicBackupTimer);
+                    periodicBackupTimer = null;
+                }
                 if (temporizadorEmbalses) {
                     clearInterval(temporizadorEmbalses);
                     temporizadorEmbalses = null;
@@ -1845,19 +1851,28 @@ async function startBaileys() {
                     clearInterval(temporizadorSismos);
                     temporizadorSismos = null;
                 }
-                const sessionUnusable = [401, 403, 411, 500].includes(statusCode) ||
-                    (consecutiveCloses >= 12 && statusCode !== 440);
-                if (isLoggedOut || statusCode === DisconnectReason.loggedOut || sessionUnusable) {
-                    console.log(`Sesión inutilizable (status ${statusCode}, cierres consecutivos: ${consecutiveCloses}). Limpiando credenciales locales y de Azure para generar nuevo QR...`);
+                if (isShuttingDown) {
+                    console.log('Cierre durante apagado del servidor; se conserva la sesión en Azure.');
+                    isStarting = false;
+                    return;
+                }
+                // Solo borrar credenciales locales y de Azure cuando WhatsApp revoca explícitamente la sesión (loggedOut / 401).
+                // Nunca borrar por errores transitorios (500, 403, 411, 440 connectionReplaced o cortes de red).
+                if (isLoggedOut) {
+                    console.log(`Sesión revocada por WhatsApp (loggedOut / ${statusCode}). Limpiando credenciales locales y de Azure para generar nuevo QR...`);
                     consecutiveCloses = 0;
                     authSync.cancelPendingBackup();
                     try {
                         fs.rmSync(authFolder, { recursive: true, force: true });
                     } catch (e) {}
                     await authSync.deleteAuthFromAzure();
+                } else if (statusCode === 440) {
+                    console.log('⚠️ Desconexión 440 (connectionReplaced, posible deploy paralelo en Render). Conservando sesión y esperando reconexión...');
                 }
                 isStarting = false;
-                const waitTime = statusCode === 440 ? 20000 : Math.min(3000 * Math.max(1, consecutiveCloses), 30000);
+                const waitTime = statusCode === 440
+                    ? Math.min(20000 + (consecutiveCloses - 1) * 5000, 60000)
+                    : Math.min(3000 * Math.max(1, consecutiveCloses), 60000);
                 setTimeout(startBaileys, waitTime);
             } else if (connection === 'open') {
                 console.log('✅ Conexión establecida con WhatsApp con éxito!');
@@ -1867,6 +1882,13 @@ async function startBaileys() {
                 lastErrorMsg = null;
                 isStarting = false;
                 authSync.scheduleAuthBackup(authFolder, 'connection.open', 1500);
+                if (!periodicBackupTimer) {
+                    periodicBackupTimer = setInterval(() => {
+                        if (clientStatus === 'READY' && !isShuttingDown) {
+                            authSync.backupAuthToAzure(authFolder, 'periodic.30m');
+                        }
+                    }, 30 * 60 * 1000);
+                }
                 iniciarCronEmbalses();
             }
         });
@@ -1887,7 +1909,7 @@ async function handleShutdown(signal) {
     try {
         await Promise.race([
             authSync.flushAuthBackup(AUTH_FOLDER, signal),
-            new Promise((resolve) => setTimeout(resolve, 4000))
+            new Promise((resolve) => setTimeout(resolve, 8000))
         ]);
     } catch (e) {}
     process.exit(0);
